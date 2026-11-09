@@ -77,10 +77,10 @@ const seen = {};
   await A.click('.ob[data-o="1"] [data-x="hide"]'); await A.waitForTimeout(300);
   ok(await A.$eval('.ob[data-o="1"]', e => e.classList.contains('is-hidden')) && /Hidden/.test(await A.textContent('.ob[data-o="1"] .air')), 'Hide: mask + Hidden badge');
   await A.click('.ob[data-o="1"] [data-x="hide"]');
-  ok((await A.$$eval('#outs .ob', l => l.map(x => x.dataset.o).join(''))) === '0123', 'previews in numeric order');
+  ok((await A.$$eval('#outs .ob', l => l.map(x => x.dataset.o).join(''))) === '01234', 'previews in numeric order');
   // screen links
   await A.click('#linksBtn'); await A.waitForTimeout(400);
-  ok(await A.$eval('#onlineOn', e => e.checked) && (await A.$$eval('#linksList input', l => l.length)) === 4, 'Get screen links turns sending on and lists 4 links');
+  ok(await A.$eval('#onlineOn', e => e.checked) && (await A.$$eval('#linksList input', l => l.length)) === 5, 'Get screen links turns sending on and lists 5 links');
   ok(/Live|Connecting|Online|refused|reach/i.test(await A.textContent('#onlineTxt')), 'venue bar: ' + await A.textContent('#onlineTxt'));
   ok(!(await A.$('#onlineMove:visible')), 'board code button is not on the Control page');
   await A.waitForTimeout(500);

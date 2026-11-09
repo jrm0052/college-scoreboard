@@ -269,6 +269,8 @@ input[type=color]{width:38px;height:30px;padding:2px;background:var(--panel);bor
 .ob .cur i{font-style:normal;color:var(--pgm);font-weight:600;margin-right:6px}
 .seg.two{grid-template-columns:repeat(2,1fr)}
 .seg.four{grid-template-columns:repeat(4,1fr)}
+.seg.five{grid-template-columns:repeat(5,1fr)}
+.seg.five button{padding:8px 6px;white-space:nowrap}
 .seg.four button{padding:8px 10px;white-space:nowrap}
 .otabs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:2px 12px 12px}
 .otabs .seg{min-width:min(100%,380px)}
@@ -669,7 +671,7 @@ body.out.trans{background:transparent}
       <details class="settings" id="boardSettings">
         <summary>Board settings</summary>
         <div class="otabs">
-          <div class="seg four" id="outTabs" role="group" aria-label="Output to edit"><button data-o="0">Output 1</button><button data-o="1">Output 2</button><button data-o="2">Output 3</button><button data-o="3">Output 4</button></div>
+          <div class="seg five" id="outTabs" role="group" aria-label="Output to edit"><button data-o="0">Output 1</button><button data-o="1">Output 2</button><button data-o="2">Output 3</button><button data-o="3">Output 4</button><button data-o="4">Output 5</button></div>
           <span class="editing" id="editingTxt"></span>
         </div>
         <div class="seg four stabs" id="setTabs" role="tablist" aria-label="Settings group">
@@ -754,6 +756,8 @@ body.out.trans{background:transparent}
           <label class="ck" data-perm="sponsor"><input type="checkbox" id="sSportLabel" data-k="sportLabel"> Sport name in header</label>
         </div>
         <div class="sgrid" data-pane="show" hidden>
+          <label class="f wide" title="Our players: every NBA / NFL game today with one of the players you track, found automatically. They don't need to be in the rundown.">Games on this output
+            <select id="sContent" data-k="content"><option value="all">The rundown</option><option value="ours">Only games with our players (automatic)</option></select></label>
           <label class="ck"><input type="checkbox" id="sLogos" data-k="logos"> Logos</label>
           <label class="ck"><input type="checkbox" id="sRanks" data-k="ranks"> Rankings</label>
           <label class="ck"><input type="checkbox" id="sRecords" data-k="records"> Records</label>
@@ -901,7 +905,7 @@ const CONF_IDS = {
 };
 // College Football Playoff rankings, filled in once the committee releases them (team id -> rank)
 var CFP_RANKS = null;
-const DEFAULT_BOARD = {w:1920,h:1080,layout:'auto',perPage:4,cols:2,rows:2,secs:8,refresh:20,header:false,hdMode:'off',hdAlign:'left',hdSize:14,logo:'',sportLabel:false,plays:'cfb',playSecs:12,fade:0.6,upsets:'half',players:'auto',leaders:true,fbLeaders:true,holdOnAir:true,presentedOn:false,presented:'Presented by',tpl:'package',fontName:'Scoreboard Display',fontData:'',textColor:'#FFFFFF',panelColor:'',leadColor:'',rankColor:'',upper:true,title:'Out of Town Scores',groupBySport:true,
+const DEFAULT_BOARD = {w:1920,h:1080,layout:'auto',perPage:4,cols:2,rows:2,secs:8,refresh:20,header:false,hdMode:'off',hdAlign:'left',hdSize:14,logo:'',sportLabel:false,plays:'cfb',playSecs:12,fade:0.6,upsets:'half',players:'auto',leaders:true,fbLeaders:true,content:'all',holdOnAir:true,presentedOn:false,presented:'Presented by',tpl:'package',fontName:'Scoreboard Display',fontData:'',textColor:'#FFFFFF',panelColor:'',leadColor:'',rankColor:'',upper:true,title:'Out of Town Scores',groupBySport:true,
   logos:true,ranks:true,records:false,tv:true,names:'auto',bg:'board',bgColor:'#102A5E',accent:'#E87722',brand:1};
 const STORE = 'college-scoreboard.v1';
 const API = 'https://site.api.espn.com/apis/site/v2/sports/';
@@ -1523,7 +1527,7 @@ function boardHTML(pages, idx, b, opt){
   } else if (page.standings) {
     h += standingsHTML(page.standings, b, geo).replace('<div class="stand', '<div class="stand' + (opt.enter && b.fade > 0 ? ' enter' : ''));
   } else if (!page.games.length) {
-    h += '<div class="empty">' + esc(opt.emptyText || 'Add games to the rundown') + '</div>';
+    h += '<div class="empty">' + esc(opt.emptyText || (b.content === 'ours' ? 'No games with our players today' : 'Add games to the rundown')) + '</div>';
   } else {
     const mixed = !b.groupBySport && new Set(page.games.map(g => g.sport)).size > 1;
     // if any team on the page is ranked, every row keeps a rank slot so names line up
@@ -1552,14 +1556,14 @@ if (typeof document === 'undefined') { if (typeof module !== 'undefined') module
 window.__sbLogo = img => { const fb = img.getAttribute('data-fb'); if (fb) { img.setAttribute('data-fb',''); img.src = fb; } else { img.onerror = null; img.style.visibility = 'hidden'; } };
 // #output or ?output = Output 1, #output2 / ?output=2 = Output 2, and so on
 const OUT_M = (location.search.replace(/^\?/, '&') + '&' + location.hash.replace('#','&')).match(/&output=?(\d)?(?=&|$)/);
-const N_OUT = 4;
+const N_OUT = 5;
 const PATH_M = location.search.match(/^\?([a-z0-9]{4,12})\/([1-9])$/) || location.hash.match(/^#\/?([a-z0-9]{4,12})\/([1-9])$/) ||
   (location.protocol.startsWith('http') ? location.pathname.match(/\/([a-z0-9]{4,12})\/([1-9])\/?$/) : null);
 const ONLINE_ID = PATH_M ? PATH_M[1] : '';
 const IS_OUT = !!OUT_M || !!PATH_M;
 const OUT_IDX = Math.min(N_OUT, Math.max(1, +((PATH_M && PATH_M[2]) || (OUT_M && OUT_M[1]) || 1))) - 1;
 let SEL = IS_OUT ? OUT_IDX : 0;   // the output that cfg.board (and Board settings) refers to
-const OUT_DEFAULTS = [{name:'Main board'}, {name:'Fascia', w:3840, h:144, perPage:4}, {name:'Top Left'}, {name:'Fascia', w:3840, h:144, perPage:4}];
+const OUT_DEFAULTS = [{name:'Main board'}, {name:'Fascia', w:3840, h:144, perPage:4}, {name:'Top Left'}, {name:'Fascia', w:3840, h:144, perPage:4}, {name:'Our players', content:'ours'}];
 const games = {};      // key -> latest game
 const feeds = {};      // feedKey -> [games]
 const bumps = {};      // key+side -> expiry ms
@@ -1582,7 +1586,7 @@ function fixBoard(b, i){
   o.plays = ['off','cfb','all'].includes(o.plays) ? o.plays : 'cfb'; o.playSecs = clampN(o.playSecs,4,30,d.playSecs); o.sportLabel = !!o.sportLabel;
   o.upsets = ['half','late','off'].includes(o.upsets) ? o.upsets : 'half';
   o.players = ['off', 'always'].includes(o.players) ? o.players : 'auto';
-  o.leaders = o.leaders !== false; o.fbLeaders = o.fbLeaders !== false; o.holdOnAir = o.holdOnAir !== false;   // older 'below' setting becomes the size rule
+  o.leaders = o.leaders !== false; o.fbLeaders = o.fbLeaders !== false; o.content = o.content === 'ours' ? 'ours' : 'all'; o.holdOnAir = o.holdOnAir !== false;   // older 'below' setting becomes the size rule
   o.presentedOn = !!o.presentedOn; o.presented = String(o.presented == null ? d.presented : o.presented).slice(0, 30);
   o.tpl = ['package','clean','bar'].includes(o.tpl) ? o.tpl : 'package';
   if (o.fontName !== 'custom' && !(o.fontName in FONTS)) o.fontName = d.fontName;
@@ -1604,7 +1608,9 @@ function fixPrefs(p){
     .map(x => ({id: String(x.id), name: String(x.name || ''), label: String(x.label == null ? x.name || '' : x.label).slice(0, 30), sport: x.sport, team: String(x.team || ''), teamAbbr: String(x.teamAbbr || ''), pos: String(x.pos || ''), jersey: String(x.jersey || '')}));
   // our own teams' games come out of the rotation (default: Auburn, ESPN id 2 in every college sport)
   const skip = (Array.isArray(p.skip) ? p.skip : [{id: '2', name: 'Auburn'}]).filter(x => x && x.id).slice(0, 12).map(x => ({id: String(x.id), name: String(x.name || x.id).slice(0, 40)}));
-  return {staleMin: clampN(p.staleMin, 1, 30, 4), names, players, skip, skipOn: p.skipOn !== false, groupOurs: p.groupOurs !== false};
+  // ours: today's games with one of our tracked players (worked out by the dashboard, carried to every output)
+  const ours = Array.isArray(p.ours) ? p.ours.filter(k => typeof k === 'string').slice(0, 40) : [];
+  return {staleMin: clampN(p.staleMin, 1, 30, 4), names, players, skip, skipOn: p.skipOn !== false, groupOurs: p.groupOurs !== false, ours};
 }
 function mkCfg(rundown, outputs, prefs){
   const c = {rundown: Array.isArray(rundown) ? rundown : [], outputs: Array.from({length: N_OUT}, (_, i) => fixBoard(outputs && outputs[i], i)), prefs: fixPrefs(prefs)};
@@ -1777,7 +1783,7 @@ async function refreshPlayerStats(){
   plBusy = true;
   const before = JSON.stringify(PSTATS), next = {};
   try {
-    const now = Date.now(), gl = rundownGames().filter(g => !g.standings && !g.manual && isPro(g.sport));
+    const now = Date.now(), gl = rundownGames().concat(ourGameList()).filter(g => !g.standings && !g.fantasy && !g.manual && isPro(g.sport));
     for (const p of TRACKED) {
       const g = gl.find(x => x.sport === p.sport && (x.away.id === p.team || x.home.id === p.team));
       if (!g) continue;
@@ -1950,7 +1956,23 @@ function isOurGame(g){
 function rundownGames(){
   return cfg.rundown.map(r => r.manual ? manualGame(r) : r.fantasy ? {key: r.key, fantasy: true, sport: 'nfl', date: r.date, pos: r.pos || 'all'} : r.standings ? {key: r.key, standings: true, sport: r.sport, conf: r.conf, hl: r.hl || [], dim: r.dim !== false} : games[r.key]).filter(g => g && !isOurGame(g));
 }
-function pages(i){ return buildPages(rundownGames(), cfg.outputs[i]); }
+// the "Our players" output: every game today with one of our tracked players, whether or not it's in the rundown
+function payloadGames(){ const seen = new Set(); return cfg.rundown.filter(r => !r.manual && !r.standings && !r.fantasy).map(r => games[r.key]).concat(ourGameList()).filter(g => g && !seen.has(g.key) && seen.add(g.key)); }
+function ourGameList(){ return ((cfg.prefs && cfg.prefs.ours) || []).map(k => games[k]).filter(Boolean); }
+function pages(i){ const b = cfg.outputs[i]; return buildPages(b.content === 'ours' ? ourGameList() : rundownGames(), b); }
+// worked out on the dashboard from today's NBA / NFL scoreboards
+function computeOurs(){
+  const d = ymd(new Date()), order = [...new Set(TRACKED.map(p => p.sport))], out = [];
+  order.forEach(sp => {
+    const teams = new Set(TRACKED.filter(p => p.sport === sp && p.team).map(p => p.team));
+    (feeds[feedKey({sport: sp, date: d, group: ''})] || []).filter(g => teams.has(g.away.id) || teams.has(g.home.id))
+      .sort((a, b) => (a.start || 0) - (b.start || 0)).forEach(g => out.push(g.key));
+  });
+  const was = JSON.stringify(cfg.prefs.ours || []);
+  cfg.prefs.ours = out;
+  return JSON.stringify(out) !== was;
+}
+const ourFeedRows = () => [...new Set(TRACKED.map(p => p.sport))].map(sport => ({sport, date: ymd(new Date()), group: ''}));
 
 /* ================= rendering ================= */
 function fit(stage, holder, b, maxScale){
@@ -2184,7 +2206,7 @@ function push(forceLogos){
   const withLogos = forceLogos || sig !== lastLogoSig || (++pushN % 10 === 0); lastLogoSig = sig;
   const msg = {type:'college-scoreboard', from: INST, cfg:{rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets), prefs: cfg.prefs},
     logos: withLogos ? cfg.outputs.map(assetOf) : null, plays: PLAYS, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor(),
-    games: cfg.rundown.filter(r => !r.manual && !r.standings).map(r => games[r.key]).filter(Boolean),
+    games: payloadGames(),
     pages: rts.map(r => r.page), cycles: rts.map(r => r.cycle || 0), paused: rts.map(r => r.paused), hidden: rts.map(r => !!r.hidden)};
   outWins.forEach(w => { try { if (w && !w.closed) w.postMessage(msg, '*'); } catch(e) {} });
   try { chan && chan.postMessage(msg); } catch(e) {}
@@ -2358,7 +2380,7 @@ async function publishOnline(){
   }
   const plays = {}; Object.entries(PLAYS).forEach(([k, p]) => { if (now - p.t < 150000) plays[k] = Object.assign({}, p, {age: now - p.t, t: undefined}); });
   const state = {v: 2, rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets), prefs: cfg.prefs,
-    games: cfg.rundown.filter(r => !r.manual && !r.standings && !r.fantasy).map(r => games[r.key]).filter(Boolean), plays, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor()};
+    games: payloadGames(), plays, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor()};
   const stateSig = JSON.stringify(Object.assign({}, state, {plays: Object.keys(plays).map(k => k + plays[k].head + plays[k].text)}));
   const live = {pages: rts.map(r => r.page), cycles: rts.map(r => r.cycle || 0), paused: rts.map(r => r.paused), hidden: rts.map(r => !!r.hidden)}, liveSig = JSON.stringify(live);
   const logoSig = assetSig();
@@ -3106,12 +3128,13 @@ function bootControl(){
   window.__ageData = sec => { lastUpdate = new Date(Date.now() - sec * 1000); setFeed(); };   // for the automated checks
   async function refresh(){
     if (!frozen) {
-      const keys = new Set(feedRows().map(feedKey)); keys.add(pickerKey());
+      const keys = new Set(feedRows().concat(ourFeedRows()).map(feedKey)); keys.add(pickerKey());
       refreshStandings(false).then(() => renderAll());
       const res = await Promise.allSettled([...keys].map(loadFeed));
       const bad = res.find(r => r.status === 'rejected');
       if (res.some(r => r.status === 'fulfilled')) lastUpdate = new Date();
       setFeed(bad ? (bad.reason && bad.reason.message || 'network error') : '');
+      computeOurs();
       renderList(); renderRundown(); renderAll(); push();
       refreshPlayerStats().then(ch => { if (ch) { renderAll(); push(); } window.__renderPlayers && window.__renderPlayers(); });
       refreshFantasy().then(ch => { if (ch) { renderRundown(); renderAll(); push(); } });

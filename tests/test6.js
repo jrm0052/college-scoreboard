@@ -101,7 +101,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await A.click('.ob[data-o="0"] [data-x="link"]'); const link = await A.inputValue('#linksList input[data-out="0"]'); const code = link.split('?')[1].split('/')[0];
   await A.waitForTimeout(2500);
   ok(boards[code] && boards[code].ctl.id, 'A is in control of board ' + code + ' (' + (boards[code] && boards[code].ctl.name) + ')');
-  const f1 = boards[code].feed.outputs; ok(f1 && f1.length === 4 && f1[0].kind === 'games' && f1[0].games[0].away_name, 'feed published: out1 ' + (f1 && f1[0].kind) + ', first game ' + (f1 && f1[0].games[0] && f1[0].games[0].away_name + ' ' + f1[0].games[0].away_score + '-' + f1[0].games[0].home_score + ' ' + f1[0].games[0].status1 + ' ' + f1[0].games[0].status2 + ' down=' + f1[0].games[0].down + ' poss=' + f1[0].games[0].away_poss));
+  const f1 = boards[code].feed.outputs; ok(f1 && f1.length === 5 && f1[0].kind === 'games' && f1[0].games[0].away_name, 'feed published: out1 ' + (f1 && f1[0].kind) + ', first game ' + (f1 && f1[0].games[0] && f1[0].games[0].away_name + ' ' + f1[0].games[0].away_score + '-' + f1[0].games[0].home_score + ' ' + f1[0].games[0].status1 + ' ' + f1[0].games[0].status2 + ' down=' + f1[0].games[0].down + ' poss=' + f1[0].games[0].away_poss));
   ok(boards[code].state.standings && boards[code].state.standings['cfb:sec'], 'standings travel with the board state');
   // go to the standings page on output 1
   await A.click('#rdList li[data-key="st:cfb:sec"] [data-a="go"]'); await A.waitForTimeout(1500);
@@ -166,7 +166,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await B.click('#tokMake'); await B.waitForTimeout(800);
   ok(keys[code].control && /token=[A-Za-z0-9]{28}/.test(await B.inputValue('#sdUrls .url input')), 'control token made; Companion URL: ' + (await B.inputValue('#sdUrls .url input')).replace(/token=\w+/, 'token=…'));
   const [dl] = await Promise.all([B.waitForEvent('download'), B.click('#rossDl')]);
-  const grid = fs.readFileSync(await dl.path(), 'utf8'); ok(/^<abs contexttype="opengear"/.test(grid) && (grid.match(/<button /g) || []).length === 27, 'Ross DashBoard panel: ' + (grid.match(/<button /g) || []).length + ' buttons');
+  const grid = fs.readFileSync(await dl.path(), 'utf8'); ok(/^<abs contexttype="opengear"/.test(grid) && (grid.match(/<button /g) || []).length === 32, 'Ross DashBoard panel: ' + (grid.match(/<button /g) || []).length + ' buttons');
   fs.writeFileSync(OUT + '/sample.grid', grid);
   await B.screenshot({ path: OUT + '/t6_admin.png', fullPage: true });
 
