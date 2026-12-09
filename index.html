@@ -356,6 +356,7 @@ input[type=email],input[type=password]{background:var(--panel);border:1px solid 
 .ob .obb .setbtn:hover{color:var(--fg);border-color:var(--line)}
 /* Show mode: just the outputs (as a multiviewer) and a slim rundown */
 .mode{min-width:150px}
+.vn{min-width:210px}
 body.mode-show .pane.picker,body.mode-show #buildBox,body.mode-show .rundown .pane-hd .btn,body.mode-show #guide,body.mode-show #namesBox,body.mode-show #playersBox{display:none!important}
 body.mode-show .cols{grid-template-columns:minmax(240px,300px) minmax(0,1fr)}
 body.mode-show .outs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
@@ -516,6 +517,15 @@ body.mode-show .rd{max-height:calc(100vh - 150px)}
 .board .scf{font:800 1.65em/1 var(--f-score);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 .board .sov{font:800 1.25em/1 var(--f-score);text-align:center;opacity:.65;font-variant-numeric:tabular-nums;white-space:nowrap}
 .board .stand.wide{flex-direction:row;align-items:center;gap:1em}
+/* stat leaders pages */
+.board .srow.ld{grid-template-columns:1.7em 2.6em minmax(0,1fr) auto}
+.board .ldn{display:flex;flex-direction:column;justify-content:center;gap:.25em;min-width:0}
+.board .ldt{font:800 .85em/1 var(--f-score);text-transform:uppercase;letter-spacing:.08em;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board .ldv{font:800 1.9em/1 var(--f-score);color:var(--lead);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.board .srow.hl .ldv,.board .srow.hl .ldt{color:#fff;opacity:1}
+.board .stand.wide .ldv{font-size:2.8em}.board .stand.wide .ldt{font-size:1.45em}
+.board .stand.wide.ldrs .sth{font-size:2em;flex:none}
+.board .stand.wide.ldrs .ldn .sn{font-size:2.4em}
 /* fantasy leaders page */
 .board .fgrid{flex:1;display:grid;min-height:0}
 .board .fbox{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -556,6 +566,7 @@ body.out.trans{background:transparent}
     <div class="brand"><span class="mark"></span><h1>Out of Town Scores</h1></div>
     <div class="seg two vt" id="viewTabs" role="group" aria-label="View"><button data-v="control" aria-pressed="true">Control</button><button data-v="admin" aria-pressed="false">Admin</button></div>
     <div class="seg two mode" id="modeTabs" role="group" aria-label="Mode" title="Build: pick games and set up the boards. Show: just the outputs and the rundown, for running the show."><button data-m="build" aria-pressed="true">Build</button><button data-m="show" aria-pressed="false">Show</button></div>
+    <div class="seg two vn" id="venueTabs" role="group" aria-label="Venue" title="Venue: each venue keeps its own output layouts and rundown. Switching changes every screen on this board."><button data-vn="football" aria-pressed="true">Football</button><button data-vn="basketball" aria-pressed="false">Basketball</button></div>
     <div class="feed" id="feed"><i></i><span id="feedTxt">Connecting to ESPN…</span></div>
     <div class="acts">
       <span class="stale-note" id="staleNote" hidden></span>
@@ -624,12 +635,20 @@ body.out.trans{background:transparent}
               <button class="chip-btn" data-s="cfb">CFB</button><button class="chip-btn" data-s="mbb">MBB</button><button class="chip-btn" data-s="wbb">WBB</button><button class="chip-btn" data-s="bsb">BSB</button><button class="chip-btn" data-s="nfl">NFL</button><button class="chip-btn" data-s="nba">NBA</button>
             </div>
           </div>
-          <div class="qrow"><button class="btn sm primary" id="qbAdd" type="button">Add these games</button><button class="btn sm" id="qbReplace" type="button" title="Takes out the current games (keeps manual games and standings) and builds a new rundown. You can undo.">Replace rundown</button></div>
+          <div class="qrow"><button class="btn sm primary" id="qbAdd" type="button">Add these games</button><button class="btn sm" id="qbReplace" type="button" title="Takes out the current games (keeps manual games, standings and stat leaders) and builds a new rundown. You can undo.">Replace rundown</button></div>
           <div class="qh">Standings page</div>
           <div class="qrow">
             <select id="stConf" aria-label="Conference"><option value="sec">SEC</option><option value="acc">ACC</option><option value="b10">Big Ten</option><option value="b12">Big 12</option></select>
             <select id="stSport" aria-label="Standings sport"><option value="cfb">Football</option><option value="mbb">Men’s basketball</option><option value="wbb">Women’s basketball</option></select>
             <button class="btn sm" id="stAdd" type="button" title="Adds a standings page; it updates as conference games go final">Add standings</button>
+          </div>
+          <div class="qh">Stat leaders page <span class="qd">· season, Top 5 (Top 10 when Auburn is in it)</span></div>
+          <div class="qrow">
+            <select id="ldSport" aria-label="Stat leaders sport"><option value="cfb">Football</option><option value="mbb">Men’s basketball</option><option value="wbb">Women’s basketball</option></select>
+            <select id="ldWho" aria-label="Team or player leaders"><option value="team">Teams</option><option value="player">Players</option></select>
+            <select id="ldStat" aria-label="Stat"></select>
+            <select id="ldScope" aria-label="National or SEC"><option value="sec">SEC</option><option value="nat">National</option></select>
+            <button class="btn sm" id="ldAdd" type="button" title="Adds a season stat leaders page; it refreshes every 30 minutes">Add leaders</button>
           </div>
           <div class="qh">Fantasy football page <span class="qd">· NFL, PPR</span></div>
           <div class="qrow">
@@ -1090,6 +1109,165 @@ function standingsHTML(item, b, geo){
   return h + '</div></div>';
 }
 
+// ---------- season stat leaders ----------
+// college football, men's and women's basketball. Regular-season numbers from ESPN, ranked here.
+var LEADERS = {};   // 'mbb:sec:player:ppg' -> {rows:[{id,name,abbr,team,value,text,rank}], at}
+const AUBURN_ID = '2';
+const HOOPS_STATS = [
+  {k:'ppg', name:'Points Per Game', cat:'offensive', f:'avgPoints', dec:1},
+  {k:'rpg', name:'Rebounds Per Game', cat:'general', f:'avgRebounds', dec:1},
+  {k:'fg', name:'Field Goal %', cat:'offensive', f:'fieldGoalPct', dec:1},
+  {k:'tp', name:'3-Point %', cat:'offensive', f:'threePointFieldGoalPct', dec:1},
+  {k:'bpg', name:'Blocks Per Game', cat:'defensive', f:'avgBlocks', dec:1}
+];
+// team: [category, stat, side] from ESPN's team table; core: [category, stat] from each team's own stats page (not in the table)
+const CFB_STATS = [
+  {k:'pass', name:'Passing Yards', cat:'passing', f:'passingYards', group:'offense:passing', team:['passing','passingYards']},
+  {k:'rush', name:'Rushing Yards', cat:'rushing', f:'rushingYards', group:'offense:rushing', team:['rushing','rushingYards']},
+  {k:'td', name:'Total TD', cat:'scoring', f:'totalTouchdowns', group:'scoring', core:['scoring','totalTouchdowns']},
+  {k:'rectd', name:'Receiving TD', cat:'receiving', f:'receivingTouchdowns', group:'offense:receiving', team:['receiving','receivingTouchdowns']},
+  // a defense's sacks are the sacks its opponents took
+  {k:'sacks', name:'Sacks', cat:'defensive', f:'sacks', group:'defense', team:['passing','sacks','opp']},
+  {k:'tfl', name:'Tackles For Loss', cat:'defensive', f:'tacklesForLoss', group:'defense', core:['defensive','tacklesForLoss']},
+  {k:'to', name:'Takeaways', playerName:'Interceptions', cat:'defensiveInterceptions', f:'interceptions', group:'defense', core:['miscellaneous','totalTakeaways']}
+];
+const ldStats = sport => sport === 'cfb' ? CFB_STATS : HOOPS_STATS;
+const ldDef = it => ldStats(it.sport).find(x => x.k === it.stat) || ldStats(it.sport)[0];
+const ldKey = it => [it.sport, it.scope, it.who, it.stat].join(':');
+const ldTitle = it => { const d = ldDef(it); return (it.scope === 'sec' ? 'SEC ' : 'National ') + (it.who === 'player' && d.playerName || d.name); };
+const ldSub = it => SPORTS[it.sport].label + ' · ' + (it.who === 'player' ? 'Players' : 'Teams');
+const ldFmt = (v, d) => d.dec ? v.toFixed(d.dec) : v.toLocaleString('en-US', {maximumFractionDigits: 1});
+// Top 5, or Top 10 when Auburn (the team, or any Auburn player) ranks in the top 10. Ties share a rank; Auburn lists first in a tie.
+function rankLeaders(list, def){
+  const isAU = r => r.id === AUBURN_ID;
+  const val = r => Math.round(r.value * (def.dec ? 10 : 100));   // tie when the board would print the same number
+  const all = list.filter(r => isFinite(r.value) && r.value > 0)
+    .sort((a, b) => val(b) - val(a) || isAU(b) - isAU(a) || a.name.localeCompare(b.name));
+  all.forEach((r, i) => { r.rank = i && val(r) === val(all[i - 1]) ? all[i - 1].rank : i + 1; r.text = ldFmt(r.value, def); });
+  const au = all.filter(r => isAU(r) && r.rank <= 10);
+  const out = all.slice(0, au.length ? 10 : 5);
+  if (au.length && !out.some(isAU)) out[out.length - 1] = au[0];
+  return out;
+}
+const ldCat = (cats, name, opp) => (cats || []).find(c => String(c.name).toLowerCase() === name.toLowerCase() && /^opponent/i.test(c.displayName || '') === !!opp);
+function ldValue(j, entry, cat, f, opp){
+  const head = (j.categories || []).find(c => String(c.name).toLowerCase() === cat.toLowerCase()), i = head ? (head.names || []).indexOf(f) : -1;
+  const c = ldCat(entry.categories, cat, opp), v = c && c.values ? c.values[i] : null;
+  return i < 0 || v == null ? NaN : +v;
+}
+function parsePlayerLeaders(j, sport, def){
+  if (!(j.athletes || []).length) return [];
+  let list = j.athletes.map(e => { const a = e.athlete || {}, t = (a.teams || [])[0] || {};
+    return {id: String(a.teamId || t.id || ''), name: a.displayName || '', abbr: a.teamShortName || t.abbreviation || '', team: t.shortDisplayName || a.teamShortName || '',
+      value: ldValue(j, e, def.cat, def.f), gp: ldValue(j, e, 'general', 'gamesPlayed')}; });
+  // basketball averages: a player needs 70% of the games, so a one-game wonder doesn't lead the country
+  if (sport !== 'cfb') { const most = Math.max(0, ...list.map(r => r.gp || 0)); list = list.filter(r => (r.gp || 0) >= Math.ceil(most * 0.7)); }
+  return list.map(r => ({id: r.id, name: r.name, abbr: r.abbr, team: r.team, value: r.value}));
+}
+async function ldJSON(url){
+  for (let tries = 0; ; tries++) {
+    try { const r = await fetch(url, {cache: 'no-store'}); if (r.ok) return await r.json(); if (tries) throw new Error('HTTP ' + r.status); }
+    catch(e) { if (tries) throw e; }
+  }
+}
+async function fetchLeaders(it){
+  const def = ldDef(it), fb = it.sport === 'cfb';
+  const base = 'https://site.web.api.espn.com/apis/common/v3/sports/' + SPORTS[it.sport].path + '/statistics/';
+  const conf = it.scope === 'sec' ? (fb ? '8' : '23') : (fb ? '80' : '50');   // FBS / Division I
+  if (it.who === 'player') {
+    const j = await ldJSON(base + 'byathlete?conference=' + conf + '&seasontype=2&limit=100' + (def.group ? '&category=' + def.group : '') + '&sort=' + def.cat + '.' + def.f + ':desc');
+    return rankLeaders(parsePlayerLeaders(j, it.sport, def), def);
+  }
+  const j = await ldJSON(base + 'byteam?seasontype=2&limit=500' + (fb && it.scope !== 'sec' ? '' : '&conference=' + conf));   // football's table is FBS only
+  const list = (j.teams || []).map(e => { const t = e.team || {}, name = t.shortDisplayName || t.nickname || t.displayName || '';
+    return {id: String(t.id || ''), name, abbr: t.abbreviation || '', team: '', entry: e}; });
+  if (def.core) {
+    const year = (j.requestedSeason || j.currentSeason || {}).year;
+    const queue = list.slice();
+    // every team has to answer: a ranking with holes in it would put the wrong teams on the board
+    await Promise.all(Array.from({length: 8}, async () => {
+      while (queue.length) {
+        const r = queue.shift();
+        const s = await ldJSON('https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/' + year + '/types/2/teams/' + r.id + '/statistics');
+        const c = ((s.splits || {}).categories || []).find(x => x.name === def.core[0]);
+        const x = c && (c.stats || []).find(y => y.name === def.core[1]);
+        r.value = x ? +x.value : NaN;
+      }
+    }));
+  } else {
+    const m = fb ? def.team : [def.cat, def.f];
+    list.forEach(r => r.value = ldValue(j, r.entry, m[0], m[1], m[2] === 'opp'));
+  }
+  list.forEach(r => delete r.entry);
+  return rankLeaders(list, def);
+}
+const LD_BUSY = {}, LD_FAILED = {};
+async function loadLeaders(it){
+  const k = ldKey(it);
+  if (!LD_BUSY[k]) LD_BUSY[k] = (async () => {
+    try {
+      const rows = await fetchLeaders(it); if (!rows.length) throw new Error('no leaders');
+      LEADERS[k] = {rows, at: Date.now()}; delete LD_FAILED[k];
+    } catch(e) { LD_FAILED[k] = Date.now(); throw e; }   // the last good list stays up
+    finally { delete LD_BUSY[k]; }
+  })();
+  return LD_BUSY[k];
+}
+// leader pages on the rundown that are missing or older than 30 minutes (a failed one waits 2 minutes). True if any list changed.
+async function refreshLeaders(){
+  const now = Date.now();
+  const due = cfg.rundown.filter(r => r.leaders).filter(r => { const k = ldKey(r);
+    return !(now - (LD_FAILED[k] || 0) < 120000) && (!LEADERS[k] || now - LEADERS[k].at > 1800000); });
+  const res = await Promise.allSettled(due.map(loadLeaders));
+  return res.some(r => r.status === 'fulfilled');
+}
+// how many leader rows one page of this output can show
+function leadersPer(b){
+  if (isWide(b)) {
+    const g = geometry(b, 1, false), u = g.gh / 10;
+    return Math.max(1, Math.floor((g.gw - u * 26) / (u * 33)));
+  }
+  const g = geometry(b, 1, false);
+  return g.gw / g.gh >= 1.3 ? 10 : 5;   // a Top 10 goes in two columns of 5 when the board is wide enough, otherwise two pages
+}
+function leadersHTML(item, b, geo, part){
+  const d = LEADERS[ldKey(item)], rows = d ? d.rows : [];
+  const left = geo.hw + geo.padX, top = geo.hh + geo.padY, W = geo.gw, H = geo.gh;
+  const title = ldTitle(item), player = item.who === 'player';
+  if (!rows.length) return '<div class="empty">' + esc(title + ' loading…') + '</div>';
+  const per = leadersPer(b), shown = rows.slice(part * per, (part + 1) * per);
+  const logo = r => /^\d+$/.test(r.id) ? '<img class="slg" alt="" src="https://a.espncdn.com/i/teamlogos/ncaa/500-dark/' + r.id + '.png" data-fb="https://a.espncdn.com/i/teamlogos/ncaa/500/' + r.id + '.png" onerror="__sbLogo(this)">' : '<span class="slg"></span>';
+  const school = r => teamLabel({id: r.id, name: player ? r.team : r.name, abbr: r.abbr}, b.names === 'abbr' ? 'abbr' : 'school', false);
+  const row = r => '<div class="srow ld' + (r.id === AUBURN_ID ? ' hl' : '') + '"><span class="sp">' + r.rank + '</span>' + logo(r) +
+    (player ? '<span class="ldn"><span class="sn">' + esc(r.name) + '</span><span class="ldt">' + esc(school(r)) + '</span></span>' : '<span class="ldn"><span class="sn">' + esc(school(r)) + '</span></span>') +
+    '<span class="ldv">' + esc(r.text) + '</span></div>';
+  if (geo.wide) {
+    const u = H / 10;
+    return '<div class="stand wide ldrs" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px;font-size:' + u.toFixed(2) + 'px">' +
+      '<div class="sth"><span class="stt">' + esc(title) + '</span><span class="sts">' + esc(ldSub(item)) + '</span></div>' + shown.map(row).join('') + '</div>';
+  }
+  // 5 rows per column: a Top 10 sits in two columns when the board is wide enough, so names and numbers stay close together
+  const cols = per > 5 && rows.length > 5 ? 2 : 1, slots = 5, gap = Math.round(W * 0.025);
+  const titleH = Math.round(H * 0.12), colW = cols === 2 ? (W - gap) / 2 : Math.min(W, H * 2.1);
+  const rowH = (H - titleH - H * 0.04) / slots, u = Math.max(4, Math.min(rowH / 3.1, colW / (cols === 2 ? 21 : 30)));
+  const colsHTML = Array.from({length: cols}, (_, c) => '<div class="scol" style="grid-template-rows:repeat(' + slots + ',' + rowH.toFixed(1) + 'px)">' + shown.slice(c * 5, c * 5 + 5).map(row).join('') + '</div>').join('');
+  return '<div class="stand ldrs" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px">' +
+    '<div class="sth" style="height:' + titleH + 'px;font-size:' + Math.min(titleH * 0.62, W / 22).toFixed(1) + 'px"><span class="stt">' + esc(title) + '</span><span class="sts">' + esc(ldSub(item)) + '</span></div>' +
+    '<div class="stc" style="grid-template-columns:repeat(' + cols + ',minmax(0,' + Math.round(colW) + 'px));column-gap:' + gap + 'px;justify-content:center;font-size:' + u.toFixed(2) + 'px">' + colsHTML + '</div></div>';
+}
+
+// for the automated checks: the lists, and a leaders page drawn at any output size
+// test hook: how many page dots a board of n manual games shows
+if (typeof window !== 'undefined') window.__dots = (n, per) => {
+  const gs = Array.from({length: n}, (_, i) => manualGame({key: 'm' + i, sport: 'cfb', state: 'pre', status: '7:00', away: {name: 'Away' + i}, home: {name: 'Home' + i}}));
+  const b = Object.assign({}, cfg.outputs[0], {perPage: per, layout: 'auto', w: 1920, h: 1080, hdMode: 'text', header: true}), ps = buildPages(gs, b);
+  return {pages: ps.length, dots: (boardHTML(ps, 0, b, {bumped: () => false}).match(/<span class="dots">(.*?)<\/span>/) || ['', ''])[1].split('<i').length - 1};
+};
+if (typeof window !== 'undefined') window.__leaders = {data: LEADERS,
+  reload: k => loadLeaders(cfg.rundown.find(r => r.key === 'ld:' + k)).catch(() => {}),
+  draw: (k, w, h, host) => { const b = Object.assign({}, cfg.outputs[0], {w, h}), ps = buildPages([cfg.rundown.find(r => r.key === 'ld:' + k)], b);
+    return ps.map((_, i) => () => { host.innerHTML = boardHTML(ps, i, b, {bumped: () => 0}); fitNames(host); }); }};
+
 // ---------- fonts for themes ----------
 const FONTS = {'Scoreboard Display': '', 'Oswald': 'Oswald:wght@500;600;700', 'Bebas Neue': 'Bebas+Neue', 'Barlow Condensed': 'Barlow+Condensed:wght@600;700;800',
   'Anton': 'Anton', 'Teko': 'Teko:wght@500;600;700', 'Saira Extra Condensed': 'Saira+Extra+Condensed:wght@600;700;800', 'Roboto Condensed': 'Roboto+Condensed:wght@600;700;800',
@@ -1129,7 +1307,9 @@ function plStripHTML(list){
 const isFB = s => s === 'cfb' || s === 'nfl';
 // tracked-player strips: by default only on big outputs (the main board), never on small corners or fascias
 const PL_MIN_W = 960, PL_MIN_H = 540;
-const showPlayers = b => b.players === 'always' || (b.players === 'auto' && b.w >= PL_MIN_W && b.h >= PL_MIN_H && b.w / b.h < 4);
+// only full-size boards (1920x1080 or 1920x868) get player stats, standings, stat leaders and fantasy pages
+const isFull = b => b.w === 1920 && (b.h === 1080 || b.h === 868);
+const showPlayers = b => isFull(b) && (b.players === 'always' || b.players === 'auto' && b.w >= PL_MIN_W && b.h >= PL_MIN_H && b.w / b.h < 4);
 const pfxTeam = (sport, id) => isPro(sport) ? sport + '-' + id : String(id);
 
 // ---------- basketball top scorer (from ESPN's scoreboard leaders) ----------
@@ -1230,12 +1410,16 @@ function fantasyHTML(item, b, geo){
 function perPage(b){ return b.layout === 'grid' ? Math.max(1, b.cols * b.rows) : Math.max(1, b.perPage); }
 
 function buildPages(items, board){
+  if (!isFull(board)) items = items.filter(g => !g.standings && !g.fantasy && !g.leaders);
   const per = perPage(board);
   const pages = [];
   const chunk = (arr, sport) => {
     let cur = [];
     const flush = () => { for (let i = 0; i < cur.length; i += per) pages.push({sport, games: cur.slice(i, i+per)}); cur = []; };
-    arr.forEach(g => { if (g.standings) { flush(); pages.push({sport: g.sport, standings: g, games: []}); } else if (g.fantasy) { flush(); pages.push({sport: g.sport, fantasy: g, games: []}); } else cur.push(g); });
+    arr.forEach(g => { if (g.standings) { flush(); pages.push({sport: g.sport, standings: g, games: []}); } else if (g.fantasy) { flush(); pages.push({sport: g.sport, fantasy: g, games: []}); }
+      else if (g.leaders) { flush(); const d = LEADERS[ldKey(g)], n = Math.max(1, Math.ceil((d ? d.rows.length : 1) / leadersPer(board)));
+        for (let part = 0; part < n; part++) pages.push({sport: g.sport, leaders: g, part, games: []}); }
+      else cur.push(g); });
     flush();
   };
   if (board.groupBySport) {
@@ -1435,6 +1619,10 @@ if (typeof document !== 'undefined' && document.fonts) {
 }
 if (typeof window !== 'undefined') window.__fitNames = r => fitNames(r);   // for the automated checks
 function fitNames(root){
+  root.querySelectorAll('.stand.ldrs:not(.wide) .srow.ld .sn').forEach(el => {
+    el.style.fontSize = ''; const full = parseFloat(getComputedStyle(el).fontSize); let f = 1;
+    while (el.scrollWidth > el.clientWidth + 1 && f > 0.6) { f -= 0.04; el.style.fontSize = (full * f) + 'px'; }
+  });
   root.querySelectorAll('.g .nm').forEach(el => {
     const rg = document.createRange(); rg.selectNodeContents(el);
     const over = () => rg.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.2;
@@ -1502,7 +1690,7 @@ function boardHTML(pages, idx, b, opt){
   const page = pages[idx] || {sport:null, games:[]};
   // room under the games for a strip: tracked players / top scorer, or a football scoring play that sits there for a minute
   // (reserved whenever a football game on the page is live, so the cards don't resize when a play drops in)
-  const strip = !page.standings && !page.fantasy && page.games.some(g => stripFor(g, b).length || (b.plays !== 'off' && isFB(g.sport) && g.state === 'in'));
+  const strip = !page.standings && !page.fantasy && !page.leaders && page.games.some(g => stripFor(g, b).length || (b.plays !== 'off' && isFB(g.sport) && g.state === 'in'));
   const geo = geometry(b, page.games.length, strip);
   const bg = b.bg === 'transparent' ? 'transparent' : b.bg === 'green' ? '#00B140' : b.bgColor;
   const panel = b.panelColor || darken(b.bgColor, 0.16);
@@ -1518,12 +1706,14 @@ function boardHTML(pages, idx, b, opt){
       (useLogo ? '<span class="hgrp">' + (b.presentedOn && b.presented ? '<span class="pby">' + esc(b.presented) + '</span>' : '') + '<img class="slogo" alt="" src="' + b.logo + '"></span>' :
         (b.hdMode === 'text' || !b.logo ? '<span class="ttl">' + esc(b.title) + '</span>' : '')) +
       (sp && b.sportLabel ? (LEAGUE_LOGO[page.sport] ? '<span class="sp spl"><img alt="' + esc(sp) + '" src="' + LEAGUE_LOGO[page.sport] + '" onerror="this.parentNode.classList.remove(\'spl\');this.replaceWith(this.alt)"></span>' : '<span class="sp">' + esc(sp) + '</span>') : '') +
-      '<span class="dots">' + (pages.length > 1 ? pages.map((_, i) => '<i class="' + (i === idx ? 'on' : '') + '"></i>').join('') : '') + '</span></header>';
+      '<span class="dots">' + (pages.length > 1 && pages.reduce((n, p) => n + p.games.length, 0) > 2 ? pages.map((_, i) => '<i class="' + (i === idx ? 'on' : '') + '"></i>').join('') : '') + '</span></header>';
   }
   if (opt.blank) {
     // output hidden from the Stream Deck / dashboard: background (and header) only
   } else if (page.fantasy) {
     h += fantasyHTML(page.fantasy, b, geo).replace('<div class="stand', '<div class="stand' + (opt.enter && b.fade > 0 ? ' enter' : ''));
+  } else if (page.leaders) {
+    h += leadersHTML(page.leaders, b, geo, page.part).replace('<div class="stand', '<div class="stand' + (opt.enter && b.fade > 0 ? ' enter' : ''));
   } else if (page.standings) {
     h += standingsHTML(page.standings, b, geo).replace('<div class="stand', '<div class="stand' + (opt.enter && b.fade > 0 ? ' enter' : ''));
   } else if (!page.games.length) {
@@ -1568,6 +1758,7 @@ const games = {};      // key -> latest game
 const feeds = {};      // feedKey -> [games]
 const bumps = {};      // key+side -> expiry ms
 const PLAYS = {};      // key -> latest scoring play {t, side, head, text}
+let ALT = null;   // the venue that is not on air: {venue, rundown, outputs}. Kept on this computer only.
 let cfg = loadCfg();
 const mkRt = i => ({page:0, paused:false, nextAt:Date.now() + cfg.outputs[i].secs*1000, lastPage:-1});
 const rts = Array.from({length: N_OUT}, (_, i) => mkRt(i));
@@ -1610,7 +1801,7 @@ function fixPrefs(p){
   const skip = (Array.isArray(p.skip) ? p.skip : [{id: '2', name: 'Auburn'}]).filter(x => x && x.id).slice(0, 12).map(x => ({id: String(x.id), name: String(x.name || x.id).slice(0, 40)}));
   // ours: today's games with one of our tracked players (worked out by the dashboard, carried to every output)
   const ours = Array.isArray(p.ours) ? p.ours.filter(k => typeof k === 'string').slice(0, 40) : [];
-  return {staleMin: clampN(p.staleMin, 1, 30, 4), names, players, skip, skipOn: p.skipOn !== false, groupOurs: p.groupOurs !== false, ours};
+  return {staleMin: clampN(p.staleMin, 1, 30, 4), names, players, skip, skipOn: p.skipOn !== false, groupOurs: p.groupOurs !== false, ours, venue: p.venue === 'basketball' ? 'basketball' : 'football'};
 }
 function mkCfg(rundown, outputs, prefs){
   const c = {rundown: Array.isArray(rundown) ? rundown : [], outputs: Array.from({length: N_OUT}, (_, i) => fixBoard(outputs && outputs[i], i)), prefs: fixPrefs(prefs)};
@@ -1629,11 +1820,12 @@ function loadCfg(){
   } catch(e) {} }
   c = c || {};
   if (!c.outputs && c.board) c.outputs = [c.board];
+  ALT = (!m && c.alt && Array.isArray(c.alt.outputs) && ['football','basketball'].includes(c.alt.venue)) ? {venue: c.alt.venue, rundown: Array.isArray(c.alt.rundown) ? c.alt.rundown : [], outputs: c.alt.outputs} : null;
   return mkCfg(c.rundown, c.outputs, c.prefs);
 }
 let saveT = 0;
 function save(){ clearTimeout(saveT); saveT = setTimeout(() => {
-  try { localStorage.setItem(STORE, JSON.stringify({rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets), prefs: cfg.prefs})); } catch(e) {}
+  try { localStorage.setItem(STORE, JSON.stringify({rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets), prefs: cfg.prefs, alt: ALT})); } catch(e) {}
   cfg.outputs.forEach((b, i) => {
     try { if (b.logo) localStorage.setItem(STORE + '.logo' + i, b.logo); else localStorage.removeItem(STORE + '.logo' + i); } catch(e) { window.__logoSaveFailed && window.__logoSaveFailed(); }
     try { if (b.fontData) localStorage.setItem(STORE + '.font' + i, b.fontData); else localStorage.removeItem(STORE + '.font' + i); } catch(e) { window.__logoSaveFailed && window.__logoSaveFailed(); }
@@ -1783,7 +1975,7 @@ async function refreshPlayerStats(){
   plBusy = true;
   const before = JSON.stringify(PSTATS), next = {};
   try {
-    const now = Date.now(), gl = rundownGames().concat(ourGameList()).filter(g => !g.standings && !g.fantasy && !g.manual && isPro(g.sport));
+    const now = Date.now(), gl = rundownGames().concat(ourGameList()).filter(g => !g.standings && !g.fantasy && !g.leaders && !g.manual && isPro(g.sport));
     for (const p of TRACKED) {
       const g = gl.find(x => x.sport === p.sport && (x.away.id === p.team || x.home.id === p.team));
       if (!g) continue;
@@ -1912,7 +2104,7 @@ async function refreshFantasy(){
 const fantasyFor = () => { const o = {}; cfg.rundown.filter(r => r.fantasy).forEach(r => { if (FANTASY[r.date]) o[r.date] = FANTASY[r.date]; }); return o; };
 
 const feedKey = r => r.sport + '|' + r.date + '|' + (r.group || '');
-const feedRows = () => cfg.rundown.filter(r => !r.manual && !r.standings && !r.fantasy);
+const feedRows = () => cfg.rundown.filter(r => !r.manual && !r.standings && !r.fantasy && !r.leaders);
 async function loadStandings(sport, conf){
   const gid = (STANDINGS_GROUPS[sport] || {})[conf]; if (!gid) throw new Error('no standings');
   let j = null;
@@ -1949,15 +2141,15 @@ async function loadFeed(k){
 // one of our teams is playing (college ids; manual games by name)
 function isOurGame(g){
   const p = cfg.prefs || {};
-  if (!g || g.standings || g.fantasy || !p.skipOn || !(p.skip || []).length) return false;
+  if (!g || g.standings || g.fantasy || g.leaders || !p.skipOn || !(p.skip || []).length) return false;
   const ids = new Set(p.skip.map(x => x.id)), nm = new Set(p.skip.map(x => x.name.toLowerCase()));
   return g.manual ? [g.away, g.home].some(t => nm.has(String(t.name || '').trim().toLowerCase())) : [g.away, g.home].some(t => ids.has(t.id));
 }
 function rundownGames(){
-  return cfg.rundown.map(r => r.manual ? manualGame(r) : r.fantasy ? {key: r.key, fantasy: true, sport: 'nfl', date: r.date, pos: r.pos || 'all'} : r.standings ? {key: r.key, standings: true, sport: r.sport, conf: r.conf, hl: r.hl || [], dim: r.dim !== false} : games[r.key]).filter(g => g && !isOurGame(g));
+  return cfg.rundown.map(r => r.manual ? manualGame(r) : r.fantasy ? {key: r.key, fantasy: true, sport: 'nfl', date: r.date, pos: r.pos || 'all'} : r.leaders ? {key: r.key, leaders: true, sport: r.sport, scope: r.scope, who: r.who, stat: r.stat} : r.standings ? {key: r.key, standings: true, sport: r.sport, conf: r.conf, hl: r.hl || [], dim: r.dim !== false} : games[r.key]).filter(g => g && !isOurGame(g));
 }
 // the "Our players" output: every game today with one of our tracked players, whether or not it's in the rundown
-function payloadGames(){ const seen = new Set(); return cfg.rundown.filter(r => !r.manual && !r.standings && !r.fantasy).map(r => games[r.key]).concat(ourGameList()).filter(g => g && !seen.has(g.key) && seen.add(g.key)); }
+function payloadGames(){ const seen = new Set(); return cfg.rundown.filter(r => !r.manual && !r.standings && !r.fantasy && !r.leaders).map(r => games[r.key]).concat(ourGameList()).filter(g => g && !seen.has(g.key) && seen.add(g.key)); }
 function ourGameList(){ return ((cfg.prefs && cfg.prefs.ours) || []).map(k => games[k]).filter(Boolean); }
 function pages(i){ const b = cfg.outputs[i]; return buildPages(b.content === 'ours' ? ourGameList() : rundownGames(), b); }
 // worked out on the dashboard from today's NBA / NFL scoreboards
@@ -1995,7 +2187,7 @@ function renderBoard(holder, i){
   {
     const bb = cfg.outputs[i], pg = ps[rt.page];
     const what = !pg ? '' : pg.standings ? 'st' + pg.standings.key + (pg.standings.hl || []).join() + !!STANDINGS[pg.standings.sport + ':' + pg.standings.conf] :
-      pg.fantasy ? 'ff' + pg.fantasy.key + !!FANTASY[pg.fantasy.date] : pg.games.map(g => g.key).join();
+      pg.fantasy ? 'ff' + pg.fantasy.key + !!FANTASY[pg.fantasy.date] : pg.leaders ? 'ld' + pg.leaders.key + pg.part + !!LEADERS[ldKey(pg.leaders)] : pg.games.map(g => g.key).join();
     const swap = isWide(bb) && pg && pg.games.some(g => stripFor(g, bb).length) ? Math.floor(Date.now() / 6000) % 2 : 0;
     const sig = JSON.stringify([stripAssets(bb), (bb.logo || '').length, (bb.fontData || '').length, rt.page, ps.length, rt.cycle || 0, !!rt.hidden, window.__emptyText || '', what, swap, cfg.prefs.names, cfg.prefs.skipOn]);
     if (bb.holdOnAir !== false && !enter && holder.__sig === sig && holder.firstElementChild) return ps;
@@ -2098,7 +2290,7 @@ function bootOutput(){
     if (live) { lastMsg = Date.now(); controlledAt = Date.now(); }
     if (d.logos) knownLogos = d.logos.map(normAsset);
     // heartbeats repeat the same data; only redraw when something actually changed
-    const sig = JSON.stringify([d.cfg, d.games, live ? d.pages : 0, live ? d.cycles : 0, live ? d.paused : 0, live ? d.hidden : 0, Object.entries(d.standings || {}).map(([k, v]) => k + v.at), d.pstats || 0, Object.entries(d.fantasy || {}).map(([k, v]) => k + v.at),
+    const sig = JSON.stringify([d.cfg, d.games, live ? d.pages : 0, live ? d.cycles : 0, live ? d.paused : 0, live ? d.hidden : 0, Object.entries(d.standings || {}).map(([k, v]) => k + v.at), d.pstats || 0, Object.entries(d.fantasy || {}).map(([k, v]) => k + v.at), Object.entries(d.leaders || {}).map(([k, v]) => k + v.at),
       Object.entries(d.plays || {}).map(([k, p]) => k + p.head + p.text), knownLogos.map(a => a.logo.length + a.logo.slice(-24) + '/' + a.font.length)]);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -2107,6 +2299,7 @@ function bootOutput(){
     Object.assign(STANDINGS, d.standings || {});
     if (d.pstats) PSTATS = d.pstats;
     Object.assign(FANTASY, d.fantasy || {});
+    Object.assign(LEADERS, d.leaders || {});
     Object.keys(PLAYS).forEach(k => delete PLAYS[k]); Object.assign(PLAYS, d.plays || {});
     // take the dashboard's page only when it has changed it. A dashboard tab the browser has slowed down in the
     // background repeats its old page; following that pulled the board back to a page it had already moved on from.
@@ -2128,7 +2321,7 @@ function bootOutput(){
     const CACHE = STORE + '.cache.' + ONLINE_ID;
     const saveCache = () => { try { localStorage.setItem(CACHE, JSON.stringify({state, logos: knownLogos})); } catch(e) { try { localStorage.setItem(CACHE, JSON.stringify({state, logos: []})); } catch(e2) {} } };
     try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.state && c.state.rundown) { state = c.state; knownLogos = (c.logos || []).map(normAsset);
-      onMsg({type:'college-scoreboard', cfg:{rundown: state.rundown, outputs: state.outputs, prefs: state.prefs}, logos: c.logos || [], games: state.games, standings: state.standings, pstats: state.pstats, fantasy: state.fantasy, plays: {}, pages: [], paused: []}, false); } } catch(e) {}
+      onMsg({type:'college-scoreboard', cfg:{rundown: state.rundown, outputs: state.outputs, prefs: state.prefs}, logos: c.logos || [], games: state.games, standings: state.standings, pstats: state.pstats, fantasy: state.fantasy, leaders: state.leaders, plays: {}, pages: [], paused: []}, false); } } catch(e) {}
     // check in every 10 s so the dashboard (and the Stream Deck status) can show which screens are up
     const CLIENT = (() => { let c = ''; try { c = localStorage.getItem(STORE + '.client') || ''; if (!c) { c = Math.random().toString(36).slice(2, 12); localStorage.setItem(STORE + '.client', c); } } catch(e) { c = Math.random().toString(36).slice(2, 12); } return c; })();
     let checkins = true;
@@ -2156,7 +2349,7 @@ function bootOutput(){
           if (state && state.rundown) {
             const now = Date.now(), plays = {};
             Object.entries(state.plays || {}).forEach(([k, p]) => plays[k] = Object.assign({}, p, {t: now - (p.age || 0)}));
-            onMsg({type:'college-scoreboard', cfg:{rundown: state.rundown, outputs: state.outputs, prefs: state.prefs}, logos: knownLogos, games: state.games, plays, standings: state.standings, pstats: state.pstats, fantasy: state.fantasy,
+            onMsg({type:'college-scoreboard', cfg:{rundown: state.rundown, outputs: state.outputs, prefs: state.prefs}, logos: knownLogos, games: state.games, plays, standings: state.standings, pstats: state.pstats, fantasy: state.fantasy, leaders: state.leaders,
               pages: (row.live && row.live.pages) || [], cycles: (row.live && row.live.cycles) || [], paused: (row.live && row.live.paused) || [], hidden: (row.live && row.live.hidden) || []}, now - beatAt < 12000);
           }
         }
@@ -2170,6 +2363,7 @@ function bootOutput(){
     if (standalone()) {
       const keys = new Set(feedRows().map(feedKey));
       await Promise.allSettled([...keys].map(loadFeed).concat([refreshStandings(false)]));
+      refreshLeaders().then(ch => { if (ch) renderAll(); });
       await refreshPlayerStats(); await refreshFantasy();
       renderAll();
     }
@@ -2205,7 +2399,7 @@ function push(forceLogos){
   const sig = assetSig();
   const withLogos = forceLogos || sig !== lastLogoSig || (++pushN % 10 === 0); lastLogoSig = sig;
   const msg = {type:'college-scoreboard', from: INST, cfg:{rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets), prefs: cfg.prefs},
-    logos: withLogos ? cfg.outputs.map(assetOf) : null, plays: PLAYS, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor(),
+    logos: withLogos ? cfg.outputs.map(assetOf) : null, plays: PLAYS, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor(), leaders: leadersFor(),
     games: payloadGames(),
     pages: rts.map(r => r.page), cycles: rts.map(r => r.cycle || 0), paused: rts.map(r => r.paused), hidden: rts.map(r => !!r.hidden)};
   outWins.forEach(w => { try { if (w && !w.closed) w.postMessage(msg, '*'); } catch(e) {} });
@@ -2214,7 +2408,7 @@ function push(forceLogos){
 }
 
 /* ---------- online outputs: this dashboard's board code + control key, kept in this browser ---------- */
-const VERSION = '2026.10.21';
+const VERSION = '2026.12.09';
 const ONLINE_STORE = STORE + '.online';
 const rid = (n, abc) => { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a].map(x => abc[x % abc.length]).join(''); };
 let online = (() => { try { const o = JSON.parse(localStorage.getItem(ONLINE_STORE) || 'null'); if (o && /^[a-z0-9]{4,12}$/.test(o.id) && typeof o.key === 'string') return o; } catch(e) {} return null; })();
@@ -2254,6 +2448,7 @@ const can = p => FAIL.role === 'standby' && ['rundown', 'settings', 'sponsor', '
   !AUTH.user ? !AUTH.require : AUTH.user.role === 'admin' || !!(AUTH.user.perms || {})[p];
 
 const standingsFor = () => { const o = {}; cfg.rundown.filter(r => r.standings).forEach(r => { const k = r.sport + ':' + r.conf; if (STANDINGS[k]) o[k] = STANDINGS[k]; }); return o; };
+const leadersFor = () => { const o = {}; cfg.rundown.filter(r => r.leaders).forEach(r => { const k = ldKey(r); if (LEADERS[k]) o[k] = LEADERS[k]; }); return o; };
 const assetsOut = () => cfg.outputs.map(b => b.fontData ? assetOf(b) : b.logo);   // plain logo strings unless a font was uploaded (older output pages understand those)
 const ESPN_LOGO = id => 'https://a.espncdn.com/i/teamlogos/ncaa/500-dark/' + id + '.png';
 
@@ -2282,8 +2477,10 @@ function buildFeed(){
   return {updated: new Date().toISOString(), outputs: cfg.outputs.map((b, i) => {
     const ps = pages(i), rt = rts[i], pg = ps[rt.page] || null;
     const o = {out: i + 1, name: b.name, page: pg ? rt.page + 1 : 0, pages: ps.length, paused: !!rt.paused,
-      kind: rt.hidden ? 'hidden' : !pg ? 'empty' : pg.standings ? 'standings' : pg.fantasy ? 'fantasy' : pg.games.length ? 'games' : 'empty', title: '', games: [], standings: null, fantasy: null};
-    if (pg && pg.fantasy) {
+      kind: rt.hidden ? 'hidden' : !pg ? 'empty' : pg.standings ? 'standings' : pg.fantasy ? 'fantasy' : pg.leaders ? 'leaders' : pg.games.length ? 'games' : 'empty', title: '', games: [], standings: null, fantasy: null};
+    if (pg && pg.leaders) {
+      o.title = ldTitle(pg.leaders);   // rows aren't in the data link yet
+    } else if (pg && pg.fantasy) {
       const it = pg.fantasy, d = FANTASY[it.date], all = (d && d.players) || [];
       o.title = 'Fantasy leaders (PPR)' + (it.pos !== 'all' ? ' · ' + FF_LABEL[it.pos] : '');
       const rows = [];
@@ -2322,7 +2519,7 @@ async function mirrorBoard(){
     if (st && st.rundown && st.outputs) {
       cfg = mkCfg(st.rundown, withAssets(st.outputs, assets), st.prefs);
       (st.games || []).forEach(ingest);
-      Object.assign(STANDINGS, st.standings || {}); PSTATS = st.pstats || {}; Object.assign(FANTASY, st.fantasy || {});
+      Object.assign(STANDINGS, st.standings || {}); PSTATS = st.pstats || {}; Object.assign(FANTASY, st.fantasy || {}); Object.assign(LEADERS, st.leaders || {});
       const now = Date.now(); Object.keys(PLAYS).forEach(k => delete PLAYS[k]);
       Object.entries(st.plays || {}).forEach(([k, p]) => PLAYS[k] = Object.assign({}, p, {t: now - (p.age || 0)}));
     }
@@ -2380,7 +2577,7 @@ async function publishOnline(){
   }
   const plays = {}; Object.entries(PLAYS).forEach(([k, p]) => { if (now - p.t < 150000) plays[k] = Object.assign({}, p, {age: now - p.t, t: undefined}); });
   const state = {v: 2, rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets), prefs: cfg.prefs,
-    games: payloadGames(), plays, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor()};
+    games: payloadGames(), plays, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor(), leaders: leadersFor()};
   const stateSig = JSON.stringify(Object.assign({}, state, {plays: Object.keys(plays).map(k => k + plays[k].head + plays[k].text)}));
   const live = {pages: rts.map(r => r.page), cycles: rts.map(r => r.cycle || 0), paused: rts.map(r => r.paused), hidden: rts.map(r => !!r.hidden)}, liveSig = JSON.stringify(live);
   const logoSig = assetSig();
@@ -2537,7 +2734,7 @@ function bootControl(){
     x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     hl:'<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>'
   };
-  const onPage = (p, key) => (p.standings && p.standings.key === key) || (p.fantasy && p.fantasy.key === key) || p.games.some(g => g.key === key);
+  const onPage = (p, key) => (p.standings && p.standings.key === key) || (p.fantasy && p.fantasy.key === key) || (p.leaders && p.leaders.key === key) || p.games.some(g => g.key === key);
   function pageOf(i, key){ return pages(i).findIndex(p => onPage(p, key)); }
   function renderRundown(){
     $('rdCount').textContent = cfg.rundown.length ? '· ' + cfg.rundown.length : '';
@@ -2557,11 +2754,16 @@ function bootControl(){
       if (pg < 0 || pg === lastPg) return html;
       lastPg = pg;
       const sp = [...new Set((psSel[pg] ? psSel[pg].games : []).map(g => (SPORTS[g.sport] || {}).short).filter(Boolean))];
-      const pp = psSel[pg] || {}, sps = pp.standings ? (SPORTS[pp.standings.sport] || {}).short : pp.fantasy ? 'NFL' : sp.join(' + ');
+      const pp = psSel[pg] || {}, sps = pp.standings ? (SPORTS[pp.standings.sport] || {}).short : pp.fantasy ? 'NFL' : pp.leaders ? (SPORTS[pp.leaders.sport] || {}).short : sp.join(' + ');
       return '<li class="pgh" data-page="' + pg + '"><b>Page ' + (pg + 1) + '</b><span>' + esc(sps || '') + '</span><span class="tl"></span></li>' + html;
     }).join('');
     rdTally();
     function rdItem(r, i){
+      if (r.leaders) {
+        const d = LEADERS[ldKey(r)], pg = psSel.findIndex(p => onPage(p, r.key)), top = d && d.rows[0];
+        return row(r, i, pg, '<span class="one"><span class="mt">' + esc(ldTitle(r)) + '</span><span class="sts">' + esc(top ? 'Top ' + d.rows.length : LD_FAILED[ldKey(r)] ? 'Couldn’t load, retrying' : 'Loading…') + '</span></span>' +
+          '<span class="meta"><span>' + esc(SPORTS[r.sport].short + ' ' + (r.who === 'player' ? 'players' : 'teams') + (top ? ' · 1. ' + top.name + ' ' + top.text : '')) + '</span></span>', '');
+      }
       if (r.fantasy) {
         const d = FANTASY[r.date], pg = psSel.findIndex(p => onPage(p, r.key));
         const dl = new Date(+r.date.slice(0, 4), +r.date.slice(4, 6) - 1, +r.date.slice(6, 8)).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
@@ -2693,7 +2895,7 @@ function bootControl(){
     editing = key; changed();
   };
   // sorting works inside each sport; the sports keep their order
-  const sortRundown = cmp => { const o = sportOrder(); cfg.rundown = cfg.rundown.map((r, i) => [r, gameOf(r), i]).sort((x, y) => (!!(x[0].standings || x[0].fantasy) - !!(y[0].standings || y[0].fantasy)) || cmp(x[1], y[1]) || (x[2] - y[2])).map(x => x[0]); groupRundown(o); changed(); };
+  const sortRundown = cmp => { const o = sportOrder(); cfg.rundown = cfg.rundown.map((r, i) => [r, gameOf(r), i]).sort((x, y) => (!!(x[0].standings || x[0].fantasy || x[0].leaders) - !!(y[0].standings || y[0].fantasy || y[0].leaders)) || cmp(x[1], y[1]) || (x[2] - y[2])).map(x => x[0]); groupRundown(o); changed(); };
   const byRank = (a, b) => rankKey(a) - rankKey(b);
   const timeKey = g => { const t = g && !g.manual && g.date ? Date.parse(g.date) : NaN; return isFinite(t) ? t : Infinity; };
   $('sortRank').onclick = () => { if (!cfg.rundown.length) return; sortRundown(byRank); toast('Rundown sorted: Top 25 first, by ranking'); };
@@ -2728,7 +2930,7 @@ function bootControl(){
       (feeds[k] || []).filter(test).forEach(g => found.push({key: g.key, sport: sp, id: g.id, date, group}));
     }
     const before = JSON.parse(JSON.stringify(cfg.rundown));
-    if (replace) cfg.rundown = cfg.rundown.filter(r => r.manual || r.standings || r.fantasy);
+    if (replace) cfg.rundown = cfg.rundown.filter(r => r.manual || r.standings || r.fantasy || r.leaders);
     let n = 0;
     found.sort((a, b) => rankKey(games[a.key]) - rankKey(games[b.key]) || (Date.parse(games[a.key].date) - Date.parse(games[b.key].date)))
       .forEach(e => { if (!inRd(e.key)) { addToRundown(e); n++; } });
@@ -2801,7 +3003,7 @@ function bootControl(){
   // Each sport stays together in the rundown, sports in the order they were first added; standings and
   // fantasy pages ride with their sport. Moving a sport's first item above another sport moves the whole block.
   // a pro game one of our tracked players' teams is in (by team, so it works before stats arrive)
-  const hasOurPlayer = r => { const g = r && !r.manual && !r.standings && !r.fantasy && games[r.key];
+  const hasOurPlayer = r => { const g = r && !r.manual && !r.standings && !r.fantasy && !r.leaders && games[r.key];
     return !!(g && isPro(g.sport) && TRACKED.some(p => p.team && (p.team === g.away.id || p.team === g.home.id))); };
   function groupRundown(order){
     const seen = (order || []).slice();
@@ -2809,7 +3011,7 @@ function bootControl(){
     const ours = r => cfg.prefs.groupOurs !== false && hasOurPlayer(r) ? 0 : 1;
     // sports stay together in the order added; inside a sport, games with our players come first (so they share pages);
     // standings / fantasy pages stay after that sport's games
-    const kind = r => r.standings || r.fantasy ? 2 : ours(r);
+    const kind = r => r.standings || r.fantasy || r.leaders ? 2 : ours(r);
     cfg.rundown = cfg.rundown.map((r, i) => [r, i]).sort((a, b) => (seen.indexOf(a[0].sport) - seen.indexOf(b[0].sport)) ||
       ((cfg.prefs.groupOurs !== false ? Math.min(kind(a[0]), 1) - Math.min(kind(b[0]), 1) : 0) || (a[1] - b[1]))).map(x => x[0]);
   }
@@ -2854,6 +3056,7 @@ function bootControl(){
   // what a page is, in words (for "Up next")
   const pageWords = pg => !pg ? '' : pg.standings ? (CONF_NAMES[pg.standings.conf] || '') + ' ' + SPORTS[pg.standings.sport].short + ' standings' :
     pg.fantasy ? 'Fantasy leaders · ' + (FF_LABEL[pg.fantasy.pos] || 'All positions') :
+    pg.leaders ? ldTitle(pg.leaders) + ' · ' + SPORTS[pg.leaders.sport].short + ' ' + (pg.leaders.who === 'player' ? 'players' : 'teams') :
     pg.games.map(g => teamLabel(g.away, 'abbr') + '–' + teamLabel(g.home, 'abbr')).join(', ');
   function renderNext(o, i){
     const ps = pages(i), rt = rts[i], n = ps.length;
@@ -2877,6 +3080,7 @@ function bootControl(){
     const sc = o.nxs.clientWidth / b.w; o.nxh.style.transform = 'scale(' + sc + ')';
   }
   window.renderAll = () => {
+    if (typeof syncVenue === 'function') syncVenue();
     OB.forEach((o, i) => {
       const b = cfg.outputs[i];
       o.stage.style.aspectRatio = b.w + ' / ' + b.h;
@@ -2987,6 +3191,25 @@ function bootControl(){
     syncSettings(); renderRundown();
   }
   $('outTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) selectOutput(+b.dataset.o); });
+  // ---------- venues: football and basketball each keep their own output layouts and rundown ----------
+  // Shared between venues: sponsor logo and fonts (the outgoing venue's copy carries over), team name overrides, tracked players, skip list.
+  function syncVenue(){ [...$('venueTabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.vn === cfg.prefs.venue)); }
+  function switchVenue(v){
+    if (v === cfg.prefs.venue || !['football', 'basketball'].includes(v)) return;
+    const out = {venue: cfg.prefs.venue, rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets)};
+    // first time in a venue: start from the current layouts with an empty rundown
+    const inc = ALT && ALT.venue === v ? ALT : {venue: v, rundown: [], outputs: cfg.outputs.map(stripAssets)};
+    const assets = cfg.outputs.map(assetOf);
+    ALT = out;
+    cfg = mkCfg(inc.rundown, withAssets(inc.outputs, assets), Object.assign({}, cfg.prefs, {venue: v}));
+    rts.forEach((r, i) => Object.assign(r, mkRt(i)));
+    pk.sport = v === 'basketball' ? 'mbb' : 'cfb'; pk.group = SPORTS[pk.sport].groups[0][0];
+    syncVenue(); syncPicker(); loadPicker(); selectOutput(SEL); changed();
+    toast(v === 'basketball' ? 'Basketball venue: its own layouts and rundown' : 'Football venue: its own layouts and rundown');
+  }
+  $('venueTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchVenue(b.dataset.vn); });
+  window.__venue = {switchTo: switchVenue, alt: () => ALT};
+  syncVenue();
   // copy colors, header/logo and display options (not size or layout) from the other output
   $('matchLook').onclick = () => {
     const from = +$('lookFrom').value, src = cfg.outputs[from];
@@ -3130,6 +3353,7 @@ function bootControl(){
     if (!frozen) {
       const keys = new Set(feedRows().concat(ourFeedRows()).map(feedKey)); keys.add(pickerKey());
       refreshStandings(false).then(() => renderAll());
+      refreshLeaders().then(ch => { if (ch) { renderRundown(); renderAll(); push(); } });
       const res = await Promise.allSettled([...keys].map(loadFeed));
       const bad = res.find(r => r.status === 'rejected');
       if (res.some(r => r.status === 'fulfilled')) lastUpdate = new Date();
@@ -3256,6 +3480,25 @@ function bootControl(){
     if (moved) { plSave(); renderPlayers(); toast(moved + ' tracked player' + (moved === 1 ? ' has' : 's have') + ' a new team'); }
   })();
   renderPlayers();
+
+  // ================= season stat leaders on the rundown =================
+  const ldOptions = () => {
+    const sport = $('ldSport').value, was = $('ldStat').value;
+    $('ldStat').innerHTML = ldStats(sport).map(d => '<option value="' + d.k + '">' + esc($('ldWho').value === 'player' && d.playerName || d.name) + '</option>').join('');
+    if (ldStats(sport).some(d => d.k === was)) $('ldStat').value = was;
+  };
+  $('ldSport').value = ['cfb', 'mbb', 'wbb'].includes(pk.sport) ? pk.sport : 'cfb';
+  $('ldSport').onchange = $('ldWho').onchange = ldOptions; ldOptions();
+  $('ldAdd').onclick = async () => {
+    const it = {leaders: true, sport: $('ldSport').value, scope: $('ldScope').value, who: $('ldWho').value, stat: $('ldStat').value};
+    it.key = 'ld:' + ldKey(it);
+    if (inRd(it.key)) { toast('That leaders page is already in the rundown'); return; }
+    cfg.rundown.push(it); changed();
+    toast('Loading ' + ldTitle(it) + '…');
+    try { await loadLeaders(it); toast(ldTitle(it) + ' added. Refreshes every 30 minutes.'); }
+    catch(e) { toast('Couldn’t load ' + ldTitle(it) + ' from ESPN right now. It’ll keep retrying.'); }
+    renderRundown(); renderAll(); push();
+  };
 
   // ================= conference standings on the rundown =================
   $('stSport').value = ['cfb', 'mbb', 'wbb'].includes(pk.sport) ? pk.sport : 'cfb';
