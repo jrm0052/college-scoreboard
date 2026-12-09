@@ -80,7 +80,7 @@ const seen = {};
   ok((await A.$$eval('#outs .ob', l => l.map(x => x.dataset.o).join(''))) === '01234', 'previews in numeric order');
   // screen links
   await A.click('#linksBtn'); await A.waitForTimeout(400);
-  ok(await A.$eval('#onlineOn', e => e.checked) && (await A.$$eval('#linksList input', l => l.length)) === 5, 'Get screen links turns sending on and lists 5 links');
+  ok(await A.$eval('#onlineOn', e => e.checked) && (await A.$$eval('#linksList input', l => l.length)) === 10, 'Get screen links turns sending on and lists 10 links (5 football, 5 basketball)');
   ok(/Live|Connecting|Online|refused|reach/i.test(await A.textContent('#onlineTxt')), 'venue bar: ' + await A.textContent('#onlineTxt'));
   ok(!(await A.$('#onlineMove:visible')), 'board code button is not on the Control page');
   await A.waitForTimeout(500);

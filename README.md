@@ -4,6 +4,9 @@ Out-of-town college scoreboard for videoboard shows (football, men's and women's
 
 - Dashboard: open the site root.
 - Output links for DAK / remote computers: `https://jrm0052.github.io/college-scoreboard/?<board code>/<output number>` (use **Copy link** in the dashboard).
+  - Football screens use outputs 1-5 (`.../1`, `.../2`, ...). Basketball screens have their own links starting at 20 (`.../20`, `.../21`, ...).
+  - The venue picked on the dashboard (Football / Basketball tab) follows the dashboard live. The other venue's screens keep running on their own with live ESPN scores and that venue's last saved rundown and layouts.
+  - Data feeds and Stream Deck commands still use the output's position (1-5) in the venue that is on the dashboard.
 
 ## Checks
 

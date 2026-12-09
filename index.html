@@ -323,6 +323,7 @@ body.vw-admin .cols{display:none}
 .urls{display:flex;flex-direction:column;gap:4px}
 .url{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .url input{font:11px var(--f-mono)}
+.vh{font:600 11px var(--f-ui, inherit);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}.vh:first-child{margin-top:0}
 .urow{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .urow .uf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .urow .up2{display:flex;flex-wrap:wrap;gap:4px 14px}
@@ -566,7 +567,7 @@ body.out.trans{background:transparent}
     <div class="brand"><span class="mark"></span><h1>Out of Town Scores</h1></div>
     <div class="seg two vt" id="viewTabs" role="group" aria-label="View"><button data-v="control" aria-pressed="true">Control</button><button data-v="admin" aria-pressed="false">Admin</button></div>
     <div class="seg two mode" id="modeTabs" role="group" aria-label="Mode" title="Build: pick games and set up the boards. Show: just the outputs and the rundown, for running the show."><button data-m="build" aria-pressed="true">Build</button><button data-m="show" aria-pressed="false">Show</button></div>
-    <div class="seg two vn" id="venueTabs" role="group" aria-label="Venue" title="Venue: each venue keeps its own output layouts and rundown. Switching changes every screen on this board."><button data-vn="football" aria-pressed="true">Football</button><button data-vn="basketball" aria-pressed="false">Basketball</button></div>
+    <div class="seg two vn" id="venueTabs" role="group" aria-label="Venue" title="Venue: each venue keeps its own output layouts, rundown and screen links (Football /1, /2… · Basketball /20, /21…). The venue you pick is the one this dashboard drives live; the other venue’s screens run on their own."><button data-vn="football" aria-pressed="true">Football</button><button data-vn="basketball" aria-pressed="false">Basketball</button></div>
     <div class="feed" id="feed"><i></i><span id="feedTxt">Connecting to ESPN…</span></div>
     <div class="acts">
       <span class="stale-note" id="staleNote" hidden></span>
@@ -683,7 +684,7 @@ body.out.trans{background:transparent}
       </div>
       <div class="links" id="linksBox" hidden>
         <div id="linksList" class="urls"></div>
-        <p class="hint">Open a link in Chrome on each venue computer (DAK player, videoboard PC) and double-click for full screen. Screens follow this dashboard live. If this tab closes, they keep running on their own with live ESPN scores and the last rundown.</p>
+        <p class="hint">Open a link in Chrome on each venue computer (DAK player, videoboard PC) and double-click for full screen. Football and basketball have separate links (football 1, 2… · basketball 20, 21…). Screens for the venue on this dashboard follow it live; the other venue’s screens keep running on their own with live ESPN scores and its last rundown. If this tab closes, every screen keeps running on its own.</p>
         <div class="row-ctl"><button class="btn sm" id="linksClose" type="button">Done</button></div>
       </div>
       <div class="outs" id="outs"></div>
@@ -1747,11 +1748,16 @@ window.__sbLogo = img => { const fb = img.getAttribute('data-fb'); if (fb) { img
 // #output or ?output = Output 1, #output2 / ?output=2 = Output 2, and so on
 const OUT_M = (location.search.replace(/^\?/, '&') + '&' + location.hash.replace('#','&')).match(/&output=?(\d)?(?=&|$)/);
 const N_OUT = 5;
-const PATH_M = location.search.match(/^\?([a-z0-9]{4,12})\/([1-9])$/) || location.hash.match(/^#\/?([a-z0-9]{4,12})\/([1-9])$/) ||
-  (location.protocol.startsWith('http') ? location.pathname.match(/\/([a-z0-9]{4,12})\/([1-9])\/?$/) : null);
+// Screen links: football keeps SITE/?<board>/1, /2, ... Basketball has its own links that start at 20: SITE/?<board>/20, /21, ...
+const BB_BASE = 20;
+const outNum = (venue, i) => venue === 'basketball' ? BB_BASE + i : i + 1;
+const PATH_M = location.search.match(/^\?([a-z0-9]{4,12})\/([1-9]|2[0-9])$/) || location.hash.match(/^#\/?([a-z0-9]{4,12})\/([1-9]|2[0-9])$/) ||
+  (location.protocol.startsWith('http') ? location.pathname.match(/\/([a-z0-9]{4,12})\/([1-9]|2[0-9])\/?$/) : null);
 const ONLINE_ID = PATH_M ? PATH_M[1] : '';
 const IS_OUT = !!OUT_M || !!PATH_M;
-const OUT_IDX = Math.min(N_OUT, Math.max(1, +((PATH_M && PATH_M[2]) || (OUT_M && OUT_M[1]) || 1))) - 1;
+const OUT_NUM = PATH_M ? +PATH_M[2] : 0;
+const OUT_VENUE = PATH_M ? (OUT_NUM >= BB_BASE ? 'basketball' : 'football') : '';   // which venue's screen this link is (local ?output= windows follow the dashboard)
+const OUT_IDX = PATH_M ? Math.min(N_OUT, Math.max(1, OUT_NUM >= BB_BASE ? OUT_NUM - BB_BASE + 1 : OUT_NUM)) - 1 : Math.min(N_OUT, Math.max(1, +((OUT_M && OUT_M[1]) || 1))) - 1;
 let SEL = IS_OUT ? OUT_IDX : 0;   // the output that cfg.board (and Board settings) refers to
 const OUT_DEFAULTS = [{name:'Main board'}, {name:'Fascia', w:3840, h:144, perPage:4}, {name:'Top Left'}, {name:'Fascia', w:3840, h:144, perPage:4}, {name:'Our players', content:'ours'}];
 const games = {};      // key -> latest game
@@ -2268,13 +2274,13 @@ function step(i, n){
 function bootOutput(){
   document.body.classList.add('out');
   document.getElementById('outRoot').hidden = false;
-  document.title = 'Output ' + (OUT_IDX + 1) + ' · Out of Town Scores';
+  document.title = 'Output ' + (PATH_M ? OUT_NUM : OUT_IDX + 1) + ' · Out of Town Scores';
   const stage = document.querySelector('#outRoot .stage'), holder = document.getElementById('outHolder');
   const B = () => cfg.outputs[OUT_IDX], rt = rts[OUT_IDX];
   let lastMsg = 0, idleT = 0, lastSig = '', knownLogos = cfg.outputs.map(assetOf);
   // Two dashboards open in the same browser (an extra tab or window) both talk to this window. Following both
   // made the board bounce between their two pages, so the window sticks with one until it goes quiet for 6 s.
-  let ctlFrom = '', ctlSeen = 0, lastCy;
+  let ctlFrom = '', ctlSeen = 0, lastCy, selfSig = '';
   window.renderAll = () => {
     document.body.classList.toggle('trans', B().bg === 'transparent');
     holder.style.width = B().w + 'px'; holder.style.height = B().h + 'px';
@@ -2295,6 +2301,8 @@ function bootOutput(){
     if (sig === lastSig) return;
     lastSig = sig;
     cfg = mkCfg(d.cfg.rundown, withAssets(d.cfg.outputs, knownLogos), d.cfg.prefs);
+    // a rundown this screen has to fetch for itself (the board isn't driving it): load it now instead of at the next timed refresh
+    if (!live && d.cfg.rundown.length) { const rs = JSON.stringify(d.cfg.rundown); if (rs !== selfSig) { selfSig = rs; setTimeout(() => selfLoad(), 0); } }
     (d.games || []).forEach(ingest);
     Object.assign(STANDINGS, d.standings || {});
     if (d.pstats) PSTATS = d.pstats;
@@ -2320,8 +2328,17 @@ function bootOutput(){
     // last good board, kept on this computer: a DAK player that restarts without internet still shows the last rundown
     const CACHE = STORE + '.cache.' + ONLINE_ID;
     const saveCache = () => { try { localStorage.setItem(CACHE, JSON.stringify({state, logos: knownLogos})); } catch(e) { try { localStorage.setItem(CACHE, JSON.stringify({state, logos: []})); } catch(e2) {} } };
-    try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.state && c.state.rundown) { state = c.state; knownLogos = (c.logos || []).map(normAsset);
-      onMsg({type:'college-scoreboard', cfg:{rundown: state.rundown, outputs: state.outputs, prefs: state.prefs}, logos: c.logos || [], games: state.games, standings: state.standings, pstats: state.pstats, fantasy: state.fantasy, leaders: state.leaders, plays: {}, pages: [], paused: []}, false); } } catch(e) {}
+    // The board carries the venue the dashboard is driving (rundown/outputs/prefs) and the other venue's saved setup (alt).
+    // A football link always shows the football setup and a basketball link the basketball one. The venue on the dashboard follows it live;
+    // the other venue's screens carry on by themselves (their own ESPN scores and rotation) with its last saved rundown and layouts.
+    const venueView = st => {
+      const act = st.prefs && st.prefs.venue === 'basketball' ? 'basketball' : 'football';
+      if (!OUT_VENUE || OUT_VENUE === act) return {rundown: st.rundown, outputs: st.outputs, prefs: st.prefs, driven: true};
+      const a = st.alt && st.alt.venue === OUT_VENUE && Array.isArray(st.alt.outputs) ? st.alt : {rundown: [], outputs: st.outputs};
+      return {rundown: Array.isArray(a.rundown) ? a.rundown : [], outputs: a.outputs, prefs: Object.assign({}, st.prefs, {venue: OUT_VENUE}), driven: false};
+    };
+    try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.state && c.state.rundown) { state = c.state; knownLogos = (c.logos || []).map(normAsset); const vw = venueView(state);
+      onMsg({type:'college-scoreboard', cfg:{rundown: vw.rundown, outputs: vw.outputs, prefs: vw.prefs}, logos: c.logos || [], games: vw.driven ? state.games : [], standings: state.standings, pstats: state.pstats, fantasy: state.fantasy, leaders: state.leaders, plays: {}, pages: [], paused: []}, false); } } catch(e) {}
     // check in every 10 s so the dashboard (and the Stream Deck status) can show which screens are up
     const CLIENT = (() => { let c = ''; try { c = localStorage.getItem(STORE + '.client') || ''; if (!c) { c = Math.random().toString(36).slice(2, 12); localStorage.setItem(STORE + '.client', c); } } catch(e) { c = Math.random().toString(36).slice(2, 12); } return c; })();
     let checkins = true;
@@ -2329,7 +2346,7 @@ function bootOutput(){
       if (!checkins) return;
       try {
         const r = await fetch(SB_URL + '/rest/v1/rpc/scoreboard_checkin', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, SB_H),
-          body: JSON.stringify({p_id: ONLINE_ID, p_client: CLIENT, p_out: OUT_IDX + 1, p_info: {w: innerWidth, h: innerHeight, page: rt.page + 1, pages: pages(OUT_IDX).length, mode: standalone() ? 'own' : 'live', hidden: !!rt.hidden, v: VERSION}})});
+          body: JSON.stringify({p_id: ONLINE_ID, p_client: CLIENT, p_out: OUT_NUM || OUT_IDX + 1, p_info: {w: innerWidth, h: innerHeight, page: rt.page + 1, pages: pages(OUT_IDX).length, mode: standalone() ? 'own' : 'live', hidden: !!rt.hidden, v: VERSION}})});
         if (r.status === 404) checkins = false;   // part 2 setup not installed
       } catch(e) {}
     };
@@ -2347,10 +2364,10 @@ function bootOutput(){
           if (row.ver !== seen.ver) { const st = await get('state'); state = st && st.state; seen.ver = row.ver; fresh = true; }
           if (fresh && state && state.rundown) saveCache();
           if (state && state.rundown) {
-            const now = Date.now(), plays = {};
+            const now = Date.now(), plays = {}, vw = venueView(state), lv = vw.driven ? (row.live || {}) : {};
             Object.entries(state.plays || {}).forEach(([k, p]) => plays[k] = Object.assign({}, p, {t: now - (p.age || 0)}));
-            onMsg({type:'college-scoreboard', cfg:{rundown: state.rundown, outputs: state.outputs, prefs: state.prefs}, logos: knownLogos, games: state.games, plays, standings: state.standings, pstats: state.pstats, fantasy: state.fantasy, leaders: state.leaders,
-              pages: (row.live && row.live.pages) || [], cycles: (row.live && row.live.cycles) || [], paused: (row.live && row.live.paused) || [], hidden: (row.live && row.live.hidden) || []}, now - beatAt < 12000);
+            onMsg({type:'college-scoreboard', cfg:{rundown: vw.rundown, outputs: vw.outputs, prefs: vw.prefs}, logos: knownLogos, games: vw.driven ? state.games : [], plays: vw.driven ? plays : {}, standings: state.standings, pstats: state.pstats, fantasy: state.fantasy, leaders: state.leaders,
+              pages: lv.pages || [], cycles: lv.cycles || [], paused: lv.paused || [], hidden: lv.hidden || []}, vw.driven && now - beatAt < 12000);
           }
         }
       } catch(e) {}
@@ -2359,14 +2376,16 @@ function bootOutput(){
     poll();
   }
   // Runs on its own (fetching and rotating) whenever the control page isn't talking to it.
+  async function selfLoad(){
+    if (!standalone()) return;
+    const keys = new Set(feedRows().map(feedKey));
+    await Promise.allSettled([...keys].map(loadFeed).concat([refreshStandings(false)]));
+    refreshLeaders().then(ch => { if (ch) renderAll(); });
+    await refreshPlayerStats(); await refreshFantasy();
+    renderAll();
+  }
   async function selfRefresh(){
-    if (standalone()) {
-      const keys = new Set(feedRows().map(feedKey));
-      await Promise.allSettled([...keys].map(loadFeed).concat([refreshStandings(false)]));
-      refreshLeaders().then(ch => { if (ch) renderAll(); });
-      await refreshPlayerStats(); await refreshFantasy();
-      renderAll();
-    }
+    await selfLoad();
     setTimeout(selfRefresh, B().refresh * 1000);
   }
   setInterval(() => { if (standalone() && due(OUT_IDX)) step(OUT_IDX, 1); }, 250);
@@ -2518,6 +2537,7 @@ async function mirrorBoard(){
     const s = await get('state'), st = s && s.state;
     if (st && st.rundown && st.outputs) {
       cfg = mkCfg(st.rundown, withAssets(st.outputs, assets), st.prefs);
+      ALT = st.alt && Array.isArray(st.alt.outputs) && ['football', 'basketball'].includes(st.alt.venue) && st.alt.venue !== cfg.prefs.venue ? {venue: st.alt.venue, rundown: Array.isArray(st.alt.rundown) ? st.alt.rundown : [], outputs: st.alt.outputs} : null;
       (st.games || []).forEach(ingest);
       Object.assign(STANDINGS, st.standings || {}); PSTATS = st.pstats || {}; Object.assign(FANTASY, st.fantasy || {}); Object.assign(LEADERS, st.leaders || {});
       const now = Date.now(); Object.keys(PLAYS).forEach(k => delete PLAYS[k]);
@@ -2577,6 +2597,7 @@ async function publishOnline(){
   }
   const plays = {}; Object.entries(PLAYS).forEach(([k, p]) => { if (now - p.t < 150000) plays[k] = Object.assign({}, p, {age: now - p.t, t: undefined}); });
   const state = {v: 2, rundown: cfg.rundown, outputs: cfg.outputs.map(stripAssets), prefs: cfg.prefs,
+    alt: ALT ? {venue: ALT.venue, rundown: ALT.rundown, outputs: ALT.outputs.map(stripAssets)} : null,   // the venue that isn't on the dashboard: its screens run on their own from this
     games: payloadGames(), plays, standings: standingsFor(), pstats: PSTATS, fantasy: fantasyFor(), leaders: leadersFor()};
   const stateSig = JSON.stringify(Object.assign({}, state, {plays: Object.keys(plays).map(k => k + plays[k].head + plays[k].text)}));
   const live = {pages: rts.map(r => r.page), cycles: rts.map(r => r.cycle || 0), paused: rts.map(r => r.paused), hidden: rts.map(r => !!r.hidden)}, liveSig = JSON.stringify(live);
@@ -3102,7 +3123,7 @@ function bootControl(){
       o.play.textContent = rt.paused ? 'Play' : 'Pause';
       o.hide.textContent = rt.hidden ? 'Show' : 'Hide'; o.hide.classList.toggle('on', !!rt.hidden);
       // on-air tally: venue screens showing this output (from their check-ins) and windows open on this computer
-      const scr = (window.__screens || []).filter(x => +x.out === i + 1).length, local = !!(outWins[i] && !outWins[i].closed);
+      const scr = (window.__screens || []).filter(x => +x.out === outNum(cfg.prefs.venue, i)).length, local = !!(outWins[i] && !outWins[i].closed);
       const air = rt.hidden ? 'Hidden' : (scr || local) ? 'On air · ' + [scr ? scr + (scr === 1 ? ' screen' : ' screens') : '', local ? 'window here' : ''].filter(Boolean).join(' + ') : '';
       o.air.textContent = air; o.air.className = 'air' + (rt.hidden ? ' hid' : air ? ' on' : '');
       o.el.classList.toggle('is-hidden', !!rt.hidden);
@@ -3205,7 +3226,7 @@ function bootControl(){
     rts.forEach((r, i) => Object.assign(r, mkRt(i)));
     pk.sport = v === 'basketball' ? 'mbb' : 'cfb'; pk.group = SPORTS[pk.sport].groups[0][0];
     syncVenue(); syncPicker(); loadPicker(); selectOutput(SEL); changed();
-    toast(v === 'basketball' ? 'Basketball venue: its own layouts and rundown' : 'Football venue: its own layouts and rundown');
+    toast(v === 'basketball' ? 'Basketball venue: its own layouts, rundown and screen links (20, 21…)' : 'Football venue: its own layouts, rundown and screen links (1, 2…)');
   }
   $('venueTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchVenue(b.dataset.vn); });
   window.__venue = {switchTo: switchVenue, alt: () => ALT};
@@ -3276,17 +3297,22 @@ function bootControl(){
   if (chan) chan.addEventListener('message', e => { if (e.data && e.data.type === 'college-scoreboard-hello') push(true); });
   const SITE = location.protocol.startsWith('http') ? (location.origin + location.pathname.replace(/\/[^/]*$/, '')) : SITE_DEFAULT;
   // Short link for DAK computers: SITE/<board code>/<output number>. It follows this dashboard live.
-  const screenURL = i => SITE + '/?' + online.id + '/' + (i+1);
+  // Football screens keep /1, /2, ... and basketball screens use /20, /21, ... so each venue has its own fixed links.
+  const screenURL = (i, venue) => SITE + '/?' + online.id + '/' + outNum(venue || cfg.prefs.venue, i);
   function renderLinks(){
-    $('linksList').innerHTML = cfg.outputs.map((b, i) => '<div class="url"><span>Output ' + (i+1) + ' · ' + esc(b.name) + '</span><input type="text" readonly value="' + esc(screenURL(i)) + '" data-out="' + i + '" aria-label="Screen link for output ' + (i+1) + '"><button class="btn sm" type="button" data-copy>Copy</button></div>').join('');
+    const act = cfg.prefs.venue, other = act === 'basketball' ? 'football' : 'basketball';
+    const outsOf = v => v === act ? cfg.outputs : (ALT && ALT.venue === v ? ALT.outputs : cfg.outputs).map((b, i) => Object.assign({}, b, {name: (ALT && ALT.venue === v && b && b.name) || OUT_DEFAULTS[i].name}));
+    const group = v => '<div class="vh">' + (v === 'basketball' ? 'Basketball' : 'Football') + (v === act ? ' · on this dashboard now (follows it live)' : ' · runs on its own until you switch to it') + '</div>' +
+      outsOf(v).map((b, i) => '<div class="url"><span>Output ' + outNum(v, i) + ' · ' + esc(b.name) + '</span><input type="text" readonly value="' + esc(screenURL(i, v)) + '" data-out="' + i + '" data-vn="' + v + '" aria-label="' + (v === 'basketball' ? 'Basketball' : 'Football') + ' screen link for output ' + outNum(v, i) + '"><button class="btn sm" type="button" data-copy>Copy</button></div>').join('');
+    $('linksList').innerHTML = group(act) + group(other);
   }
   const startSending = () => { if (!online.on) { online.on = true; $('onlineOn').checked = true; saveOnline(); resetPub(); publishOnline(); window.__onlineChanged(); toast('Sending to venue screens is now on'); } };
   const copyText = (txt, what) => { try { navigator.clipboard.writeText(txt).then(() => toast(what + ' copied'), () => toast('Press Ctrl+C to copy')); } catch(e) { toast('Press Ctrl+C to copy'); } };
   // Short link for a venue computer: SITE/?<board code>/<output number>. It follows this dashboard live.
   function copyLink(i){
     startSending(); renderLinks(); $('linksBox').hidden = false; guideSteps.send = true;
-    const inp = $('linksList').querySelector('[data-out="' + i + '"]'); inp.select();
-    copyText(inp.value, 'Output ' + (i+1) + ' screen link');
+    const inp = $('linksList').querySelector('[data-out="' + i + '"][data-vn="' + cfg.prefs.venue + '"]'); inp.select();
+    copyText(inp.value, (cfg.prefs.venue === 'basketball' ? 'Basketball' : 'Football') + ' output ' + outNum(cfg.prefs.venue, i) + ' screen link');
   }
   $('linksBtn').onclick = () => { if (!$('linksBox').hidden) { $('linksBox').hidden = true; return; } startSending(); renderLinks(); $('linksBox').hidden = false; guideSteps.send = true; };
   $('linksClose').onclick = () => $('linksBox').hidden = true;
@@ -3693,7 +3719,9 @@ function bootControl(){
     $('screenList').innerHTML = !n ? '<p class="hint">No online outputs have checked in during the last 40 seconds.</p>' :
       '<table class="tbl"><thead><tr><th>Output</th><th>Screen</th><th>Running</th><th>Page</th><th>Last seen</th></tr></thead><tbody>' + SCREENS.map(s => {
         const i = s.info || {}, ago = Math.max(0, Math.round((Date.now() - Date.parse(s.seen_at)) / 1000));
-        return '<tr><td>' + esc(s.out) + ' · ' + esc((cfg.outputs[s.out - 1] || {}).name || '') + '</td><td>' + esc((i.w || '?') + '×' + (i.h || '?')) + '</td><td>' + (i.mode === 'own' ? '<span class="warn">On its own</span>' : 'Following dashboard') + '</td><td>' + esc(i.page ? i.page + '/' + i.pages : '–') + '</td><td>' + ago + 's ago</td></tr>';
+        const bb = +s.out >= BB_BASE, vn = bb ? 'basketball' : 'football', idx = bb ? s.out - BB_BASE : s.out - 1, mine = vn === cfg.prefs.venue;
+        const nm = ((mine ? cfg.outputs[idx] : ALT && ALT.venue === vn && ALT.outputs[idx]) || {}).name || '';
+        return '<tr><td>' + esc(s.out) + ' · ' + (bb ? 'Basketball' : 'Football') + (nm ? ' · ' + esc(nm) : '') + '</td><td>' + esc((i.w || '?') + '×' + (i.h || '?')) + '</td><td>' + (!mine ? 'Own schedule (venue not on dashboard)' : i.mode === 'own' ? '<span class="warn">On its own</span>' : 'Following dashboard') + '</td><td>' + esc(i.page ? i.page + '/' + i.pages : '–') + '</td><td>' + ago + 's ago</td></tr>';
       }).join('') + '</tbody></table>';
   }
   setInterval(loadScreens, 10000); setTimeout(loadScreens, 3000);
@@ -3846,7 +3874,9 @@ function bootControl(){
     $('tokState').textContent = tok ? 'A control token is set up on this computer. Making a new one stops the old Stream Deck buttons.' : 'No control token on this computer yet. Make one to turn on remote control.';
     $('sdUrls').innerHTML = ACTIONS.map(([c, l, n]) => urlRow(l, cmdURL(c, /freeze/.test(c) ? 'all' : out, n))).join('') + urlRow('Status (for feedback)', FN + '?op=status&board=' + online.id);
     $('feedUrls').innerHTML = cfg.outputs.map((b, i) => '<h4>Output ' + (i + 1) + ' · ' + esc(b.name) + '</h4>' + urlRow('XML (XPression)', feedURL(i + 1, 'xml')) + urlRow('JSON', feedURL(i + 1, 'json')) + urlRow('Flat JSON', feedURL(i + 1, 'flat')) + urlRow('CSV', feedURL(i + 1, 'csv'))).join('');
-    $('dakUrls').innerHTML = cfg.outputs.map((b, i) => urlRow('Output ' + (i + 1) + ' · ' + b.name, SITE + '/?' + online.id + '/' + (i + 1))).join('');
+    const act = cfg.prefs.venue;
+    $('dakUrls').innerHTML = [act, act === 'basketball' ? 'football' : 'basketball'].map(v => '<h4>' + (v === 'basketball' ? 'Basketball' : 'Football') + '</h4>' +
+      (v === act ? cfg.outputs : (ALT && ALT.venue === v ? ALT.outputs : cfg.outputs)).map((b, i) => urlRow('Output ' + outNum(v, i) + ' · ' + ((v === act || (ALT && ALT.venue === v) ? b.name : '') || OUT_DEFAULTS[i].name), screenURL(i, v))).join('')).join('');
   }
   $('sdOut').onchange = renderConnections;
   $('adminView').addEventListener('click', e => {
