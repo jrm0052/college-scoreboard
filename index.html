@@ -527,6 +527,12 @@ body.mode-show .rd{max-height:calc(100vh - 150px)}
 .board .stand.wide .ldv{font-size:2.8em}.board .stand.wide .ldt{font-size:1.45em}
 .board .stand.wide.ldrs .sth{font-size:2em;flex:none}
 .board .stand.wide.ldrs .ldn .sn{font-size:2.4em}
+/* scrolling leaders (outputs that are not 1920x1080 / 1920x868) */
+.board .stc.scrl{display:block;overflow:hidden}
+.board .scol.scrt,.board .fscr{will-change:transform}
+.board .sclip{flex:1;min-width:0;height:100%;overflow:hidden;display:flex;align-items:center}
+.board .strk{display:flex;align-items:center;gap:1em;height:100%;flex:none;will-change:transform}
+.board .stand.wide .strk .srow{flex:none}
 /* fantasy leaders page */
 .board .fgrid{flex:1;display:grid;min-height:0}
 .board .fbox{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -1223,7 +1229,28 @@ async function refreshLeaders(){
   return res.some(r => r.status === 'fulfilled');
 }
 // how many leader rows one page of this output can show
+// Outputs that are not 1920x1080 / 1920x868 don't squeeze a Top 10 in: the list scrolls instead
+// (down for normal shapes, sideways for fascia / ribbon), holding at each end.
+const SCROLL_HOLD = 1.5, SCROLL_PER = 1.0;   // seconds held at each end, seconds per extra row / chip
+const scrollDur = sc => sc && sc.n > sc.vis + 0.01 ? 2 * SCROLL_HOLD + (sc.n - sc.vis) * SCROLL_PER : 0;
+function leadersScroll(item, b){
+  const d = LEADERS[ldKey(item)], n = d ? d.rows.length : 0, g = geometry(b, 1, false);
+  if (isWide(b)) { const u = g.gh / 10; return {n, vis: Math.max(1, Math.floor((g.gw - u * 26) / (u * 33)))}; }
+  return {n, vis: 5};
+}
+function fantasyScroll(item, b){
+  const d = FANTASY[item.date], all = (d && d.players) || [], g = geometry(b, 1, false), by = pos => all.filter(p => p.pos === pos).length;
+  if (!d || !d.started) return {n: 0, vis: 1};
+  if (isWide(b)) { const u = g.gh / 10; return {n: item.pos === 'all' ? FF_POS.filter(([k]) => by(k)).length : Math.min(10, by(item.pos)), vis: Math.max(1, Math.floor((g.gw - u * 26) / (u * 24)))}; }
+  return {n: item.pos === 'all' ? FF_POS.reduce((t, [k]) => t + 0.73 + Math.max(1, Math.min(3, by(k))), 0) : 0.73 + Math.max(1, Math.min(10, by(item.pos))), vis: 5};
+}
+// seconds a scrolling page needs on air (0 = fits, no scroll)
+function scrollSecs(pg, b){
+  if (!pg || isFull(b)) return 0;
+  return pg.leaders ? scrollDur(leadersScroll(pg.leaders, b)) : pg.fantasy ? scrollDur(fantasyScroll(pg.fantasy, b)) : 0;
+}
 function leadersPer(b){
+  if (!isFull(b)) return 1000;
   if (isWide(b)) {
     const g = geometry(b, 1, false), u = g.gh / 10;
     return Math.max(1, Math.floor((g.gw - u * 26) / (u * 33)));
@@ -1245,7 +1272,14 @@ function leadersHTML(item, b, geo, part){
   if (geo.wide) {
     const u = H / 10;
     return '<div class="stand wide ldrs" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px;font-size:' + u.toFixed(2) + 'px">' +
-      '<div class="sth"><span class="stt">' + esc(title) + '</span><span class="sts">' + esc(ldSub(item)) + '</span></div>' + shown.map(row).join('') + '</div>';
+      '<div class="sth"><span class="stt">' + esc(title) + '</span><span class="sts">' + esc(ldSub(item)) + '</span></div>' +
+      (isFull(b) ? shown.map(row).join('') : '<div class="sclip"><div class="strk" data-scroll="x" data-sd="' + scrollDur(leadersScroll(item, b)) + '">' + shown.map(row).join('') + '</div></div>') + '</div>';
+  }
+  if (!isFull(b)) {   // scrolling list: 5 rows in view, the rest scroll up
+    const titleH = Math.round(H * 0.12), colW = Math.min(W, H * 2.1), rowH = (H - titleH - H * 0.04) / 5, u = Math.max(4, Math.min(rowH / 3.1, colW / 30));
+    return '<div class="stand ldrs scrl" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px">' +
+      '<div class="sth" style="height:' + titleH + 'px;font-size:' + Math.min(titleH * 0.62, W / 22).toFixed(1) + 'px"><span class="stt">' + esc(title) + '</span><span class="sts">' + esc(ldSub(item)) + '</span></div>' +
+      '<div class="stc scrl" style="font-size:' + u.toFixed(2) + 'px"><div class="scol scrt" data-scroll="y" data-sd="' + scrollDur(leadersScroll(item, b)) + '" style="width:' + Math.round(colW) + 'px;margin:0 auto;grid-template-rows:repeat(' + shown.length + ',' + rowH.toFixed(1) + 'px)">' + shown.map(row).join('') + '</div></div></div>';
   }
   // 5 rows per column: a Top 10 sits in two columns when the board is wide enough, so names and numbers stay close together
   const cols = per > 5 && rows.length > 5 ? 2 : 1, slots = 5, gap = Math.round(W * 0.025);
@@ -1383,11 +1417,22 @@ function fantasyHTML(item, b, geo){
   const img = p => '<img class="flg' + (p.pos === 'DST' ? ' dst' : '') + '" alt="" src="' + esc(p.img) + '" onerror="this.style.visibility=\'hidden\'">';
   const nm = p => esc(p.pos === 'DST' ? p.name : p.short || p.name);
   if (geo.wide) {   // fascia / ribbon: title block, then the leaders in one row
-    const list = item.pos === 'all' ? FF_POS.map(([k]) => by(k)[0]).filter(Boolean) : by(item.pos).slice(0, 8);
-    const u = H / 10, chip = u * 24, n = Math.max(1, Math.min(list.length, Math.floor((W - u * 26) / chip)));
+    const list = item.pos === 'all' ? FF_POS.map(([k]) => by(k)[0]).filter(Boolean) : by(item.pos).slice(0, 10);
+    const u = H / 10, chips = list.map((p, k) => '<div class="srow"><span class="sp">' + (item.pos === 'all' ? (p.pos === 'DST' ? 'D/ST' : p.pos) : k + 1) + '</span>' + img(p) + '<span class="sn">' + nm(p) + '</span><span class="scf fp">' + fmtPts(p.pts) + '</span></div>').join('');
     return '<div class="stand wide fant" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px;font-size:' + u.toFixed(2) + 'px">' +
       '<div class="sth"><span class="stt">' + title + '</span><span class="sts">' + esc(sub) + '</span></div>' +
-      list.slice(0, n).map((p, k) => '<div class="srow"><span class="sp">' + (item.pos === 'all' ? (p.pos === 'DST' ? 'D/ST' : p.pos) : k + 1) + '</span>' + img(p) + '<span class="sn">' + nm(p) + '</span><span class="scf fp">' + fmtPts(p.pts) + '</span></div>').join('') + '</div>';
+      '<div class="sclip"><div class="strk" data-scroll="x" data-sd="' + scrollDur(fantasyScroll(item, b)) + '">' + chips + '</div></div></div>';
+  }
+  if (!isFull(b)) {   // scrolling list: sections of players, 5 rows in view, the rest scroll up
+    const titleH = Math.round(H * 0.12), R = (H - titleH - H * 0.04) / 5, u = Math.max(4, Math.min(R / 2.7, W / 20));
+    const secs = item.pos === 'all' ? FF_POS.map(([k, l]) => [l, by(k).slice(0, 3)]) : [[FF_LABEL[item.pos], by(item.pos).slice(0, 10)]];
+    const body = secs.map(([l, list]) => '<div class="fbh">' + esc(l) + '</div>' + (list.length ? list.map((p, k) =>
+      '<div class="frow"><span class="sp">' + (k + 1) + '</span>' + img(p) + '<span class="fnm"><span class="sn">' + nm(p) + '</span><span class="fln">' + esc((p.pos === 'DST' ? '' : p.team + ' · ') + p.line) + '</span></span><span class="fp">' + fmtPts(p.pts) + '</span></div>').join('') :
+      '<div class="frow none"><span class="fln">No ' + esc(l.toLowerCase()) + ' yet</span></div>')).join('');
+    return '<div class="stand fant scrl" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px">' +
+      '<div class="sth" style="height:' + titleH + 'px;font-size:' + (titleH * 0.62).toFixed(1) + 'px"><span class="stt">' + title + '</span><span class="sts">' + esc(sub) + '</span>' +
+      '<span class="sts ffoot">' + (d.live ? 'Live · ' : '') + d.games + (d.games === 1 ? ' game' : ' games') + '</span></div>' +
+      '<div class="stc scrl" style="font-size:' + u.toFixed(2) + 'px;--frow:' + R.toFixed(1) + 'px"><div class="fscr" data-scroll="y" data-sd="' + scrollDur(fantasyScroll(item, b)) + '">' + body + '</div></div></div>';
   }
   const box = (pos, label, rows, perBox) => {
     const list = by(pos).slice(0, perBox);
@@ -1413,7 +1458,7 @@ function fantasyHTML(item, b, geo){
 function perPage(b){ return b.layout === 'grid' ? Math.max(1, b.cols * b.rows) : Math.max(1, b.perPage); }
 
 function buildPages(items, board){
-  if (!isFull(board)) items = items.filter(g => !g.standings && !g.fantasy && !g.leaders);
+  if (!isFull(board)) items = items.filter(g => !g.standings);   // leaders & fantasy pages scroll on other sizes; standings stay full-size only
   const per = perPage(board);
   const pages = [];
   const chunk = (arr, sport) => {
@@ -1621,7 +1666,23 @@ if (typeof document !== 'undefined' && document.fonts) {
   document.fonts.ready && document.fonts.ready.then(() => setTimeout(refit, 50));
 }
 if (typeof window !== 'undefined') window.__fitNames = r => fitNames(r);   // for the automated checks
+// Scroll the leaders lists that don't fit (non-full outputs): hold at the start, glide to the end, hold, repeat
+function startScroll(root){
+  root.querySelectorAll('[data-scroll]').forEach(el => {
+    if (el.__sc) { try { el.__sc.cancel(); } catch(e) {} el.__sc = null; }
+    const x = el.dataset.scroll === 'x', dur = parseFloat(el.dataset.sd) || 0, clip = el.parentElement;
+    el.style.transform = '';
+    if (!dur || !clip || !el.animate) return;
+    let dist;
+    if (x) dist = el.scrollWidth - clip.clientWidth;
+    else { const cs = getComputedStyle(clip); dist = el.scrollHeight - (clip.clientHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0)); }
+    if (!(dist > 2)) return;
+    const h = Math.min(0.4, SCROLL_HOLD / dur), T = v => 'translate' + (x ? 'X' : 'Y') + '(' + (-v) + 'px)';
+    try { el.__sc = el.animate([{transform: T(0), offset: 0}, {transform: T(0), offset: h, easing: 'ease-in-out'}, {transform: T(dist), offset: 1 - h}, {transform: T(dist), offset: 1}], {duration: dur * 1000, iterations: Infinity}); } catch(e) {}
+  });
+}
 function fitNames(root){
+  startScroll(root);
   root.querySelectorAll('.stand.ldrs:not(.wide) .srow.ld .sn').forEach(el => {
     el.style.fontSize = ''; const full = parseFloat(getComputedStyle(el).fontSize); let f = 1;
     while (el.scrollWidth > el.clientWidth + 1 && f > 0.6) { f -= 0.04; el.style.fontSize = (full * f) + 'px'; }
@@ -1708,7 +1769,7 @@ function boardHTML(pages, idx, b, opt){
     h += '<header class="hd' + (useLogo ? ' lg' : '') + (geo.wide ? ' side' : b.hdAlign === 'center' ? ' ctr' : '') + '" style="' + hst + 'font-size:' + fs.toFixed(2) + 'px">' +
       (useLogo ? '<span class="hgrp">' + (b.presentedOn && b.presented ? '<span class="pby">' + esc(b.presented) + '</span>' : '') + '<img class="slogo" alt="" src="' + b.logo + '"></span>' :
         (b.hdMode === 'text' || !b.logo ? '<span class="ttl">' + esc(b.title) + '</span>' : '')) +
-      (sp && b.sportLabel ? (LEAGUE_LOGO[page.sport] ? '<span class="sp spl"><img alt="' + esc(sp) + '" src="' + LEAGUE_LOGO[page.sport] + '" onerror="this.parentNode.classList.remove(\'spl\');this.replaceWith(this.alt)"></span>' : '<span class="sp">' + esc(sp) + '</span>') : '') +
+      (sp && b.sportLabel ? (LEAGUE_LOGO[page.sport] && isFull(b) ? '<span class="sp spl"><img alt="' + esc(sp) + '" src="' + LEAGUE_LOGO[page.sport] + '" onerror="this.parentNode.classList.remove(\'spl\');this.replaceWith(this.alt)"></span>' : '<span class="sp">' + esc(sp) + '</span>') : '') +
       '<span class="dots">' + (isFull(b) && pages.length > 1 && pages.reduce((n, p) => n + p.games.length, 0) > 2 ? pages.map((_, i) => '<i class="' + (i === idx ? 'on' : '') + '"></i>').join('') : '') + '</span></header>';
   }
   if (opt.blank) {
@@ -2235,6 +2296,9 @@ function playHold(i){
 function due(i){
   const rt = rts[i], now = Date.now();
   if (rt.paused || now < rt.nextAt) return false;
+  const need = scrollSecs(pages(i)[rt.page], cfg.outputs[i]);   // a scrolling leaders page stays up for one full scroll
+  if (need > cfg.outputs[i].secs && rt.sxAt !== rt.nextAt) { rt.nextAt += (need - cfg.outputs[i].secs) * 1000; rt.sxAt = rt.nextAt; }
+  if (now < rt.nextAt) return false;
   const h = playHold(i);
   if (h > now) { rt.nextAt = h + 400; return false; }
   if (pages(i).length > 1 || cfg.outputs[i].holdOnAir !== false) return true;   // a one-page board takes a fresh look each turn
