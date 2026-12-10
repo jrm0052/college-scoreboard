@@ -1707,7 +1707,7 @@ function boardHTML(pages, idx, b, opt){
       (useLogo ? '<span class="hgrp">' + (b.presentedOn && b.presented ? '<span class="pby">' + esc(b.presented) + '</span>' : '') + '<img class="slogo" alt="" src="' + b.logo + '"></span>' :
         (b.hdMode === 'text' || !b.logo ? '<span class="ttl">' + esc(b.title) + '</span>' : '')) +
       (sp && b.sportLabel ? (LEAGUE_LOGO[page.sport] ? '<span class="sp spl"><img alt="' + esc(sp) + '" src="' + LEAGUE_LOGO[page.sport] + '" onerror="this.parentNode.classList.remove(\'spl\');this.replaceWith(this.alt)"></span>' : '<span class="sp">' + esc(sp) + '</span>') : '') +
-      '<span class="dots">' + (pages.length > 1 && pages.reduce((n, p) => n + p.games.length, 0) > 2 ? pages.map((_, i) => '<i class="' + (i === idx ? 'on' : '') + '"></i>').join('') : '') + '</span></header>';
+      '<span class="dots">' + (isFull(b) && pages.length > 1 && pages.reduce((n, p) => n + p.games.length, 0) > 2 ? pages.map((_, i) => '<i class="' + (i === idx ? 'on' : '') + '"></i>').join('') : '') + '</span></header>';
   }
   if (opt.blank) {
     // output hidden from the Stream Deck / dashboard: background (and header) only
