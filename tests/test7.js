@@ -114,7 +114,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const D = await mk({ width: 1920, height: 1080 }, 'DAK'); await D.goto(link); await D.waitForTimeout(7000);
   ok((await D.$$eval('.srow.hl', r => r.length)) === 3, 'DAK shows 3 highlighted rows'); await D.screenshot({ path: OUT + '/t7_dak.png' });
   const F = await mk({ width: 1920, height: 72 }, 'F'); await F.goto(link.replace(/1$/, '2')); await F.waitForTimeout(7000);
-  ok(await F.$$eval('.srow.hl .sn', r => r.map(x => x.textContent).join(',')).then(t => /Kentucky/i.test(t)), 'fascia still shows Kentucky (14th): ' + await F.$$eval('.stand.wide .srow .sp', r => r.map(x => x.textContent).join(' ')));
+  ok(await F.$$eval('.srow', r => r.length) === 0, 'fascia shows games only, no standings (size rule): ' + await F.$$eval('.stand.wide .srow .sp', r => r.map(x => x.textContent).join(' ')));
   await F.screenshot({ path: OUT + '/t7_fascia.png' });
   await A.click('[data-hlclear]'); await A.waitForTimeout(400); ok((await A.$$eval('.ob[data-o="0"] .srow.hl', r => r.length)) === 0, 'clear removes highlight');
   console.log('errors:', errs); await br.close();

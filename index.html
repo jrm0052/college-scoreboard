@@ -244,7 +244,7 @@ input[type=color]{width:38px;height:30px;padding:2px;background:var(--panel);bor
 .ob .air:empty{display:none}
 .ob .air.on{background:var(--pgm);color:#fff}
 .ob .air.hid{background:var(--warn);color:#15171B}
-.ob .stage .hidmask{position:absolute;inset:0;display:none;place-items:center;background:rgba(21,23,27,.8);color:var(--warn);font:600 14px var(--f-ui);text-align:center;padding:8px}
+.ob .stage .hidmask{position:absolute;top:0;right:0;bottom:0;left:0;display:none;place-items:center;background:rgba(21,23,27,.8);color:var(--warn);font:600 14px var(--f-ui);text-align:center;padding:8px}
 .ob.is-hidden .stage .hidmask{display:grid}
 .ob.is-hidden{border-color:var(--warn)}
 .transport .hidebtn.on{border-color:var(--warn);color:var(--warn)}
@@ -334,7 +334,7 @@ input[type=email],input[type=password]{background:var(--panel);border:1px solid 
 .tbl th,.tbl td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
 .tbl th{color:var(--muted);font-weight:600}
 .tbl .warn{color:var(--warn)}
-.signin{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(21,23,27,.95)}
+.signin{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(21,23,27,.95)}
 .signin .card{width:min(100%,380px)}
 .signin input{width:100%}
 .err{color:var(--warn);font-size:13px;margin:0;min-height:1em}
@@ -418,7 +418,7 @@ body.mode-show .rd{max-height:calc(100vh - 150px)}
 .board .stand.leave{animation:dissolveOut var(--fade,.6s) ease-in-out both;pointer-events:none}
 @keyframes dissolveIn{from{opacity:0}to{opacity:1}}
 @keyframes dissolveOut{from{opacity:1}to{opacity:0}}
-.board .empty{position:absolute;inset:0;display:grid;place-items:center;font:800 4vmin var(--f-score);text-transform:uppercase;letter-spacing:.04em;color:rgba(255,255,255,.45)}
+.board .empty{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;font:800 4vmin var(--f-score);text-transform:uppercase;letter-spacing:.04em;color:rgba(255,255,255,.45)}
 
 .g{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.55em;align-items:start;min-width:0}
 .g.has-play{z-index:3}
@@ -556,7 +556,7 @@ body.mode-show .rd{max-height:calc(100vh - 150px)}
 /* ---------- output window ---------- */
 body.out{background:#000;overflow:hidden}
 body.out #app{display:none}
-body.out #outRoot{position:fixed;inset:0}
+body.out #outRoot{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
 body.out.hide-cursor,body.out.hide-cursor *{cursor:none}
 body.out.trans{background:transparent}
 </style>
@@ -711,7 +711,7 @@ body.out.trans{background:transparent}
             </select>
           </label>
           <label class="f">Width × height (px)
-            <span class="pair"><input type="number" id="sW" data-k="w" min="200" max="8000" step="1"><input type="number" id="sH" data-k="h" min="60" max="8000" step="1"></span>
+            <span class="pair"><input type="number" id="sW" data-k="w" min="100" max="8000" step="1"><input type="number" id="sH" data-k="h" min="24" max="8000" step="1"></span>
           </label>
           <label class="f" title="Auto picks the number of columns that makes the games biggest for this board size. Custom grid lets you set columns and rows yourself.">Layout
             <select id="sLayout" data-k="layout"><option value="auto">Auto (fills the board)</option><option value="grid">Custom grid</option></select>
@@ -899,7 +899,7 @@ body.out.trans{background:transparent}
     <div class="row-ctl"><button class="btn primary" id="siGo" type="submit">Sign in</button><button class="btn" id="siCancel" type="button">Cancel</button></div>
   </form>
 </div>
-<div id="outRoot" hidden><div class="stage" style="position:absolute;inset:0;border:0;border-radius:0;background:none"><div class="holder" id="outHolder"></div></div></div>
+<div id="outRoot" hidden><div class="stage" style="position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;border:0;border-radius:0;background:none"><div class="holder" id="outHolder"></div></div></div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -1310,6 +1310,8 @@ const isFB = s => s === 'cfb' || s === 'nfl';
 const PL_MIN_W = 960, PL_MIN_H = 540;
 // only full-size boards (1920x1080 or 1920x868) get player stats, standings, stat leaders and fantasy pages
 const isFull = b => b.w === 1920 && (b.h === 1080 || b.h === 868);
+// scoring-play drop-downs follow the same size rule: other sizes never show them, and never reserve room for them
+const playsOn = b => isFull(b) && b.plays !== 'off';
 const showPlayers = b => isFull(b) && (b.players === 'always' || b.players === 'auto' && b.w >= PL_MIN_W && b.h >= PL_MIN_H && b.w / b.h < 4);
 const pfxTeam = (sport, id) => isPro(sport) ? sport + '-' + id : String(id);
 
@@ -1376,7 +1378,7 @@ function fantasyHTML(item, b, geo){
   const d = FANTASY[item.date], all = (d && d.players) || [];
   const left = geo.hw + geo.padX, top = geo.hh + geo.padY, W = geo.gw, H = geo.gh;
   const title = 'Fantasy leaders', sub = 'NFL · PPR' + (item.pos !== 'all' ? ' · ' + FF_LABEL[item.pos] : '');
-  if (!d || !d.started) return '<div class="stand fant" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px"><div class="empty" style="position:absolute;inset:0;font-size:' + (H * 0.07).toFixed(1) + 'px">' + (d ? 'Fantasy leaders appear once the games kick off' : 'Loading fantasy leaders…') + '</div></div>';
+  if (!d || !d.started) return '<div class="stand fant" style="left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + H + 'px"><div class="empty" style="position:absolute;top:0;right:0;bottom:0;left:0;font-size:' + (H * 0.07).toFixed(1) + 'px">' + (d ? 'Fantasy leaders appear once the games kick off' : 'Loading fantasy leaders…') + '</div></div>';
   const by = pos => all.filter(p => p.pos === pos).sort((a, c) => c.pts - a.pts);
   const img = p => '<img class="flg' + (p.pos === 'DST' ? ' dst' : '') + '" alt="" src="' + esc(p.img) + '" onerror="this.style.visibility=\'hidden\'">';
   const nm = p => esc(p.pos === 'DST' ? p.name : p.short || p.name);
@@ -1448,7 +1450,7 @@ function geometry(b, n, strip){
   // so every row is sized as card + strip: big cards (2 games stacked) get a big enough gap and bottom margin
   const SP = strip && !wide ? 3.6 : 0;
   const size = (cols, rows, mode) => {
-    const base = Math.round(m * (mode === 'fill' ? 0.025 : b.plays !== 'off' && !wide ? 0.06 : 0.04));
+    const base = Math.round(m * (mode === 'fill' ? 0.025 : playsOn(b) && !wide ? 0.06 : 0.04));
     const gap0 = SP ? Math.round(m * 0.03) : base;
     const colW = (gw - cgap*(cols-1)) / cols, rowH = (gh - gap0*(rows-1)) / rows / (1 + SP / 10.6);
     let cw, ch;
@@ -1560,7 +1562,7 @@ function playHead(sport, delta, type){
 const playDur = (sport, b) => (isFB(sport) ? Math.max(60, b.playSecs) : b.playSecs) * 1000;
 function activePlay(g, b, now, pageStart){
   const p = PLAYS[g.key];
-  if (!p || p.ready === false || b.plays === 'off' || (b.plays === 'cfb' && !isFB(g.sport))) return null;
+  if (!p || p.ready === false || !playsOn(b) || (b.plays === 'cfb' && !isFB(g.sport))) return null;
   const end = p.t + playDur(g.sport, b);
   // once its page is on air, the play stays put until the page changes (never drops off mid-page)
   return now < end || (pageStart && p.t <= pageStart && end > pageStart) ? p : null;
@@ -1691,7 +1693,7 @@ function boardHTML(pages, idx, b, opt){
   const page = pages[idx] || {sport:null, games:[]};
   // room under the games for a strip: tracked players / top scorer, or a football scoring play that sits there for a minute
   // (reserved whenever a football game on the page is live, so the cards don't resize when a play drops in)
-  const strip = !page.standings && !page.fantasy && !page.leaders && page.games.some(g => stripFor(g, b).length || (b.plays !== 'off' && isFB(g.sport) && g.state === 'in'));
+  const strip = !page.standings && !page.fantasy && !page.leaders && page.games.some(g => stripFor(g, b).length || (playsOn(b) && isFB(g.sport) && g.state === 'in'));
   const geo = geometry(b, page.games.length, strip);
   const bg = b.bg === 'transparent' ? 'transparent' : b.bg === 'green' ? '#00B140' : b.bgColor;
   const panel = b.panelColor || darken(b.bgColor, 0.16);
@@ -1741,7 +1743,7 @@ function boardHTML(pages, idx, b, opt){
   return h + '</div>';
 }
 
-if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = {norm, manualGame, statusInfo, buildPages, geometry, boardHTML}; return; }
+if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = {norm, manualGame, statusInfo, buildPages, geometry, boardHTML, DEFAULT_BOARD, playsOn}; return; }
 
 /* ================= state ================= */
 window.__sbLogo = img => { const fb = img.getAttribute('data-fb'); if (fb) { img.setAttribute('data-fb',''); img.src = fb; } else { img.onerror = null; img.style.visibility = 'hidden'; } };
@@ -1794,7 +1796,7 @@ function fixBoard(b, i){
   o.fade = isFinite(+o.fade) ? Math.min(3, Math.max(0, Math.round(+o.fade * 10) / 10)) : d.fade;
   if (typeof o.logo !== 'string' || !/^data:image\//.test(o.logo)) o.logo = '';
   o.name = String(o.name == null ? d.name : o.name).slice(0, 30);
-  o.w = clampN(o.w,200,8000,d.w); o.h = clampN(o.h,60,8000,d.h); o.cols = clampN(o.cols,1,8,d.cols); o.rows = clampN(o.rows,1,8,d.rows);
+  o.w = clampN(o.w,100,8000,d.w); o.h = clampN(o.h,24,8000,d.h); o.cols = clampN(o.cols,1,8,d.cols); o.rows = clampN(o.rows,1,8,d.rows);
   o.secs = clampN(o.secs,2,120,d.secs); o.refresh = clampN(o.refresh,10,300,d.refresh);
   return o;
 }
@@ -2174,7 +2176,9 @@ const ourFeedRows = () => [...new Set(TRACKED.map(p => p.sport))].map(sport => (
 
 /* ================= rendering ================= */
 function fit(stage, holder, b, maxScale){
-  const w = stage.clientWidth, h = stage.clientHeight;
+  // a screen whose stage measures 0 (older browser, layout not ready) would scale the board to nothing: use the window instead
+  let w = stage.clientWidth, h = stage.clientHeight;
+  if ((!w || !h) && document.body.classList.contains('out')) { w = window.innerWidth; h = window.innerHeight; }
   const s = Math.min(w / b.w, h / b.h, maxScale || 99);
   holder.style.transform = 'translate(' + ((w - b.w*s)/2) + 'px,' + ((h - b.h*s)/2) + 'px) scale(' + s + ')';
 }
@@ -2342,11 +2346,12 @@ function bootOutput(){
     // check in every 10 s so the dashboard (and the Stream Deck status) can show which screens are up
     const CLIENT = (() => { let c = ''; try { c = localStorage.getItem(STORE + '.client') || ''; if (!c) { c = Math.random().toString(36).slice(2, 12); localStorage.setItem(STORE + '.client', c); } } catch(e) { c = Math.random().toString(36).slice(2, 12); } return c; })();
     let checkins = true;
+    window.addEventListener('error', e => { window.__lastErr = (e.message || 'error') + (e.lineno ? ' @' + e.lineno : ''); });
     const checkin = async () => {
       if (!checkins) return;
       try {
         const r = await fetch(SB_URL + '/rest/v1/rpc/scoreboard_checkin', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, SB_H),
-          body: JSON.stringify({p_id: ONLINE_ID, p_client: CLIENT, p_out: OUT_NUM || OUT_IDX + 1, p_info: {w: innerWidth, h: innerHeight, page: rt.page + 1, pages: pages(OUT_IDX).length, mode: standalone() ? 'own' : 'live', hidden: !!rt.hidden, v: VERSION}})});
+          body: JSON.stringify({p_id: ONLINE_ID, p_client: CLIENT, p_out: OUT_NUM || OUT_IDX + 1, p_info: {w: innerWidth, h: innerHeight, ua: ((navigator.userAgent.match(/(Chrome|Edg|Firefox|Version)\/[\d.]+/g) || []).join(' ') || navigator.userAgent).slice(0, 80), sc: Math.round(parseFloat((holder.style.transform.match(/scale\(([\d.]+)\)/) || [0, '0'])[1]) * 1000) / 1000, err: (window.__lastErr || '').slice(0, 160), page: rt.page + 1, pages: pages(OUT_IDX).length, mode: standalone() ? 'own' : 'live', hidden: !!rt.hidden, v: VERSION}})});
         if (r.status === 404) checkins = false;   // part 2 setup not installed
       } catch(e) {}
     };
@@ -2427,7 +2432,7 @@ function push(forceLogos){
 }
 
 /* ---------- online outputs: this dashboard's board code + control key, kept in this browser ---------- */
-const VERSION = '2026.12.09';
+const VERSION = '2026.12.10';
 const ONLINE_STORE = STORE + '.online';
 const rid = (n, abc) => { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a].map(x => abc[x % abc.length]).join(''); };
 let online = (() => { try { const o = JSON.parse(localStorage.getItem(ONLINE_STORE) || 'null'); if (o && /^[a-z0-9]{4,12}$/.test(o.id) && typeof o.key === 'string') return o; } catch(e) {} return null; })();
@@ -3721,9 +3726,18 @@ function bootControl(){
         const i = s.info || {}, ago = Math.max(0, Math.round((Date.now() - Date.parse(s.seen_at)) / 1000));
         const bb = +s.out >= BB_BASE, vn = bb ? 'basketball' : 'football', idx = bb ? s.out - BB_BASE : s.out - 1, mine = vn === cfg.prefs.venue;
         const nm = ((mine ? cfg.outputs[idx] : ALT && ALT.venue === vn && ALT.outputs[idx]) || {}).name || '';
-        return '<tr><td>' + esc(s.out) + ' · ' + (bb ? 'Basketball' : 'Football') + (nm ? ' · ' + esc(nm) : '') + '</td><td>' + esc((i.w || '?') + '×' + (i.h || '?')) + '</td><td>' + (!mine ? 'Own schedule (venue not on dashboard)' : i.mode === 'own' ? '<span class="warn">On its own</span>' : 'Following dashboard') + '</td><td>' + esc(i.page ? i.page + '/' + i.pages : '–') + '</td><td>' + ago + 's ago</td></tr>';
+        const ob = mine ? cfg.outputs[idx] : null, off = ob && i.w > 0 && i.h > 0 && Math.abs((i.w / i.h) / (ob.w / ob.h) - 1) > 0.03;
+        const fix = off ? ' <span class="warn" title="The output is set to ' + ob.w + '×' + ob.h + ', so the board is shrunk to fit and black bars show.">Output is ' + ob.w + '×' + ob.h + '</span> <button class="btn sm" type="button" data-fit="' + idx + '" data-w="' + i.w + '" data-h="' + i.h + '">Set output to ' + i.w + '×' + i.h + '</button>' : '';
+        const diag = (i.ua ? ' <span class="hint">' + esc(i.ua) + '</span>' : '') + (i.sc === 0 ? ' <span class="warn">Drawing nothing (blank screen)</span>' : '') + (i.err ? ' <span class="warn" title="' + esc(i.err) + '">Script error</span>' : '');
+        return '<tr><td>' + esc(s.out) + ' · ' + (bb ? 'Basketball' : 'Football') + (nm ? ' · ' + esc(nm) : '') + '</td><td>' + esc((i.w || '?') + '×' + (i.h || '?')) + fix + diag + '</td><td>' + (!mine ? 'Own schedule (venue not on dashboard)' : i.mode === 'own' ? '<span class="warn">On its own</span>' : 'Following dashboard') + '</td><td>' + esc(i.page ? i.page + '/' + i.pages : '–') + '</td><td>' + ago + 's ago</td></tr>';
       }).join('') + '</tbody></table>';
   }
+  $('screenList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-fit]'); if (!b || !can('settings')) return;
+    const o = cfg.outputs[+b.dataset.fit]; if (!o) return;
+    o.w = Math.max(100, Math.min(8000, +b.dataset.w)); o.h = Math.max(24, Math.min(8000, +b.dataset.h));
+    changed(); selectOutput(SEL); renderScreens(); toast('Output ' + (+b.dataset.fit + 1) + ' set to ' + o.w + '×' + o.h);
+  });
   setInterval(loadScreens, 10000); setTimeout(loadScreens, 3000);
 
   // ================= sign-in and permissions =================

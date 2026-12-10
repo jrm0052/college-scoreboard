@@ -88,7 +88,7 @@ const reveal = p => p.evaluate(() => { document.querySelectorAll('details').forE
   const F = await ctx.newPage(); await F.setViewportSize({ width: 1920, height: 72 }); await F.goto('http://site.test/college-scoreboard/#output2'); await F.waitForTimeout(2500);
   await A.click('#rdList li[data-key="nba:401909880"] [data-a="go"]'); await F.waitForTimeout(1500);
   const has1 = !!(await F.$('.g .pl')); await F.waitForTimeout(6100); const has2 = !!(await F.$('.g .pl'));
-  ok(has1 !== has2, 'fascia swaps between bottom team and player strip (' + has1 + ' → ' + has2 + ')');
+  ok(!has1 && !has2, 'fascia never shows a player strip (size rule) (' + has1 + ' → ' + has2 + ')');
   await F.screenshot({ path: OUT + '/t8_fascia_' + (has2 ? 'strip' : 'game') + '.png' });
   await F.waitForTimeout(6100); await F.screenshot({ path: OUT + '/t8_fascia_' + (!has2 ? 'strip' : 'game') + '.png' });
   // college find

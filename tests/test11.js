@@ -73,7 +73,7 @@ const reveal = p => p.evaluate(() => { document.querySelectorAll('details').forE
     const n = await strips(); ok((n > 0) === want, w + 'x' + h + ' (auto): ' + (n ? 'stats shown' : 'no stats'));
   }
   await A.fill('#sW', '756'); await A.press('#sW', 'Tab'); await A.fill('#sH', '259'); await A.press('#sH', 'Tab');
-  await A.selectOption('#sPlayers', 'always'); await O.waitForTimeout(1300); ok(await strips() > 0, '756x259 with Always: stats shown');
+  await A.selectOption('#sPlayers', 'always'); await O.waitForTimeout(1300); ok(await strips() === 0, '756x259 with Always: no stats (size rule)');
   await A.selectOption('#sPlayers', 'off'); await A.fill('#sW', '1920'); await A.press('#sW', 'Tab'); await A.fill('#sH', '1080'); await A.press('#sH', 'Tab'); await O.waitForTimeout(1300);
   ok(await strips() === 0, '1920x1080 with Off: no stats');
   console.log('dashboard default:', await A.$eval('#sPlayers', e => e.value));
