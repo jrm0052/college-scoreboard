@@ -962,6 +962,9 @@ const TZ = 'America/Chicago';
 const ctParts = d => { const p = {}; new Intl.DateTimeFormat('en-US', {timeZone:TZ, year:'numeric', month:'numeric', day:'numeric'}).formatToParts(d).forEach(x => p[x.type] = x.value); return p; };
 const sameDayCT = (a, b) => { const x = ctParts(a), y = ctParts(b); return x.year === y.year && x.month === y.month && x.day === y.day; };
 const ctToday = () => { const p = ctParts(new Date()); return new Date(+p.year, +p.month - 1, +p.day); };
+// a future game's day label: weekday (SAT) when it's within a week, month/date (12/27) when it's more than 7 days out (Central time)
+const ctDaysAhead = d => { const p = ctParts(d); return Math.round((new Date(+p.year, +p.month - 1, +p.day) - ctToday()) / 864e5); };
+const gameDayLabel = d => ctDaysAhead(d) > 7 ? d.toLocaleDateString('en-US', {month:'numeric', day:'numeric', timeZone:TZ}) : d.toLocaleDateString('en-US', {weekday:'short', timeZone:TZ});
 const clampN = (v,lo,hi,d) => { v = Math.round(+v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 
 function norm(ev, sport){
@@ -1027,7 +1030,7 @@ function statusInfo(g){
   }
   if (g.state === 'pre') {
     const d = g.date ? new Date(g.date) : null;
-    const day = d ? d.toLocaleDateString('en-US', {weekday:'short', month:'numeric', day:'numeric', timeZone:TZ}).toUpperCase() : '';
+    const day = d ? (ctDaysAhead(d) > 7 ? gameDayLabel(d) : d.toLocaleDateString('en-US', {weekday:'short', month:'numeric', day:'numeric', timeZone:TZ}).toUpperCase()) : '';
     const time = (g.timeValid && d) ? d.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:TZ}) : 'TBA';
     return {main:day || time, short:time, lines: day ? [{t:time, c:'hi'}] : [], cls:'pre', tv:g.tv};
   }
@@ -1580,8 +1583,8 @@ function brandStatus(g, b, tag){
       const t = d.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:TZ}), m = t.match(/^(.*?)\s*([AP]\.?M\.?)$/i);
       time = m ? esc(m[1]) + '<small>' + esc(m[2].replace(/\./g,'').toUpperCase()) + '</small>' : esc(t);
     }
-    // today's games show just the time; other days show the weekday above it
-    if (d && !sameDayCT(d, new Date())) { p1 = esc(d.toLocaleDateString('en-US', {weekday:'short', timeZone:TZ})); p2 = time; } else p1 = time;
+    // today's games show just the time; other days show the weekday above it (month/date when more than a week out)
+    if (d && !sameDayCT(d, new Date())) { p1 = esc(gameDayLabel(d)); p2 = time; } else p1 = time;
     if (b.tv && g.tv) below = esc(g.tv);
   } else if (g.manual && g.state === 'pre') {
     p1 = esc(g.detail);
@@ -1679,6 +1682,7 @@ if (typeof document !== 'undefined' && document.fonts) {
   document.fonts.ready && document.fonts.ready.then(() => setTimeout(refit, 50));
 }
 if (typeof window !== 'undefined') window.__fitNames = r => fitNames(r);   // for the automated checks
+if (typeof window !== 'undefined') window.__dayLabel = {label: d => gameDayLabel(d), today: () => ctToday(), status: g => statusInfo(g), brand: (g, b) => brandStatus(g, b || {}), feed: g => feedGame(g, 0, {})};   // for the automated checks
 // Scroll the leaders lists that don't fit (non-full outputs): hold at the start, glide to the end, hold, repeat
 function startScroll(root){
   root.querySelectorAll('[data-scroll]').forEach(el => {
@@ -2561,7 +2565,7 @@ function feedGame(g, slot, b){
   const s = statusInfo(g), now = Date.now();
   let s1 = '', s2 = '';
   if (g.manual) s1 = g.detail || (g.state === 'post' ? 'F' : '');
-  else if (g.state === 'pre') { s1 = s.short; const d = g.date ? new Date(g.date) : null; if (d && !sameDayCT(d, new Date())) s2 = d.toLocaleDateString('en-US', {weekday: 'short', timeZone: TZ}); }
+  else if (g.state === 'pre') { s1 = s.short; const d = g.date ? new Date(g.date) : null; if (d && !sameDayCT(d, new Date())) s2 = gameDayLabel(d); }
   else if (g.state === 'post' && /^\s*final/i.test(g.detail || 'Final')) s1 = finalLabel(g);
   else [s1, s2] = splitDetail(g.detail || (g.state === 'post' ? 'Final' : ''));
   const as = parseFloat(g.away.score), hs = parseFloat(g.home.score), p = activePlay(g, b, now);
