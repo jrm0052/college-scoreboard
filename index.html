@@ -1650,6 +1650,7 @@ function cardHTML(g, ctx){
   // both score cells share one width so 7 and 14 center on the same line
   const digits = Math.max(String(g.away.score || '').length, String(g.home.score || '').length, 2);
   const scW = showScore ? 'width:' + (digits * 0.5 + 0.2).toFixed(2) + 'em' : 'width:0';
+  const rankSlot = ctx.rankSlot && !!(g.away.rank || g.home.rank);
   const row = (t, side) => {
     const cl = ['row'];
     if (lead === side) cl.push('lead');
@@ -1658,7 +1659,7 @@ function cardHTML(g, ctx){
     if (be) { cl.push('bump'); bst = ';animation-delay:-' + Math.max(0, 3600 - (be - Date.now())) + 'ms'; }
     const poss = live && isFB(g.sport) && !isHalf(g) && g.sit.poss && g.sit.poss === t.id;
     return '<div class="' + cl.join(' ') + '">' + (b.logos ? logoHTML(t) : '<span></span>') +
-      '<span class="nb">' + (ctx.rankSlot ? '<span class="rk">' + (t.rank || '') + '</span>' : '') +
+      '<span class="nb">' + (rankSlot ? '<span class="rk">' + (t.rank || '') + '</span>' : '') +
       '<span class="nm">' + esc(teamLabel(t, b.names, ctx.narrow)) + '</span>' +
       (poss ? FOOTBALL : '') +
       (b.records && t.record ? '<span class="rec">' + esc(t.record) + '</span>' : '') + '</span>' +
@@ -1796,8 +1797,9 @@ function boardHTML(pages, idx, b, opt){
     h += '<div class="empty">' + esc(opt.emptyText || (b.content === 'ours' ? 'No games with our players today' : 'Add games to the rundown')) + '</div>';
   } else {
     const mixed = !b.groupBySport && new Set(page.games.map(g => g.sport)).size > 1;
-    // if any team on the page is ranked, every row keeps a rank slot so names line up
-    const rankSlot = b.ranks && page.games.some(g => g.away.rank || g.home.rank);
+    // rank slot only in games with a ranked team (both rows keep it so the two names line up);
+    // a game with neither team ranked puts its names right up against the logos
+    const rankSlot = !!b.ranks;
     const now = Date.now();
     // odd count in two columns (3 games): the last game sits centered under the top two. If exactly one game
     // has one of our players under it (or the only player line), that game takes the centered spot.
