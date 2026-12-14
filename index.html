@@ -452,6 +452,17 @@ body.mode-show .rd{max-height:calc(100vh - 150px)}
 .g .st .rule{display:block;width:2.9em;height:.3em;background:var(--accent);margin:.55em auto}
 .g .st .bl{font:800 1.3em/1 var(--f-score);letter-spacing:.03em}
 .g .st .bl.rz{color:var(--accent)}
+/* corner strips (768x48, 800x48): game time and ranks are the hard-to-read parts, so they get the room.
+   The thin rule, network / down-and-distance line and the 'upset' tag are dropped; an upset turns the time panel orange instead. */
+.g.corner .nb{align-items:baseline;gap:.9em}
+.g.corner .rk{font-size:3.6em;margin-top:0;align-self:baseline;width:1.4em}
+.g.corner .st{width:auto;min-width:8.4em;padding:0 .55em 0 .65em}
+.g.corner .st .p1,.g.corner .st .p2{font-size:4em;line-height:1.04}
+.g.corner .st.one .p1{font-size:4.5em}
+.g.corner .st small{font-size:.55em}
+.g.corner .st .rule,.g.corner .st .bl{display:none}
+.g.corner .upset{display:none}
+.g.corner.upsetc .st{background:var(--accent);color:#fff}
 .g .dia{height:1.7em;width:auto;display:block;overflow:visible}
 .g .dia polygon{fill:transparent;stroke:rgba(255,255,255,.6);stroke-width:1.8}
 .g .dia polygon.on{fill:var(--accent);stroke:var(--accent)}
@@ -1483,12 +1494,12 @@ function buildPages(items, board){
 // Very wide boards (fascia, ribbon) put every game on the page in one row. "Custom grid" uses fixed columns x rows.
 const isWide = b => b.w / b.h >= 4;
 function geometry(b, n, strip){
-  const W = b.w, H = b.h, m = Math.min(W, H), wide = isWide(b);
+  const W = b.w, H = b.h, m = Math.min(W, H), wide = isWide(b), corner = wide && H <= 64;   // corner = thin strips like the 768x48 / 800x48 arena corners
   n = Math.max(1, n);
   const hh = b.header && !wide ? Math.round(Math.max(30, H * b.hdSize / 100)) : 0;
   const hw = b.header && wide ? Math.round(Math.max(H * 1.5, W * b.hdSize / 100)) : 0;
   const padX = wide ? Math.round(H * 0.12) : Math.round(W * 0.035);
-  const padY = wide ? Math.round(H * 0.08) : Math.round(H * (b.header ? 0.03 : 0.05));
+  const padY = wide ? Math.round(H * (corner ? 0.04 : 0.08)) : Math.round(H * (b.header ? 0.03 : 0.05));   // corners: less margin top and bottom so everything gets ~10% bigger
   const gw = W - hw - padX*2, gh = H - hh - padY*2;
   const cgap = wide ? Math.round(H * 0.16) : Math.round(m * 0.025);
   // tracked-player stat strips hang under each card and grow with it (3em tall + shadow, in card units),
@@ -1509,7 +1520,7 @@ function geometry(b, n, strip){
   if (b.layout === 'grid') L = size(b.cols, b.rows, 'fill');
   else if (wide) L = size(n, 1, 'wide');
   else L = [1, 2, 3].filter(c => c <= n).map(c => size(c, Math.ceil(n / c), 'auto')).reduce((a, x) => x.u > a.u * 1.02 ? x : a);
-  return {W, H, hh, hw, wide, padX, padY, gw, gh, stripPx: L.stripPx, rgap: L.rgap, cgap, cw: L.cw, ch: L.ch, u: L.u, cols: L.cols, rows: L.rows, narrow: L.cw / L.u < 31};
+  return {W, H, hh, hw, wide, corner, padX, padY, gw, gh, stripPx: L.stripPx, rgap: L.rgap, cgap, cw: L.cw, ch: L.ch, u: L.u, cols: L.cols, rows: L.rows, narrow: L.cw / L.u < (corner ? 38 : 31)};
 }
 
 const FOOTBALL = '<svg class="fb" viewBox="0 0 26 14" aria-label="Possession"><ellipse cx="13" cy="7" rx="12.5" ry="6.6"/><path d="M8.5 7h9M10.5 5.3v3.4M13 5.3v3.4M15.5 5.3v3.4"/></svg>';
@@ -1585,7 +1596,7 @@ function brandStatus(g, b, tag){
     }
   }
   if (tag && plain) below = SPORTS[g.sport].short + (below ? ' · ' + below : '');
-  return '<div class="st"><span class="p1">' + p1 + '</span>' + (p2 ? '<span class="p2">' + p2 + '</span>' : '') +
+  return '<div class="st' + (p2 ? '' : ' one') + '"><span class="p1">' + p1 + '</span>' + (p2 ? '<span class="p2">' + p2 + '</span>' : '') +
     '<i class="rule"></i>' + (below ? '<span class="bl ' + belowCls + '">' + below + '</span>' : '<span class="bl">&nbsp;</span>') + '</div>';
 }
 
@@ -1654,7 +1665,7 @@ function cardHTML(g, ctx){
   };
   const play = activePlay(g, b, ctx.now, ctx.pageStart), upset = upsetTag(g, b.upsets);
   const pls = !play ? stripFor(g, b) : [], plShow = pls.length && (!ctx.wide || ctx.flip);
-  return '<div class="g' + (ctx.mirror ? ' mir' : '') + (play ? ' has-play' : '') + (ctx.wide ? ' wide' : '') + '">' + (upset ? '<span class="upset">' + esc(upset) + '</span>' : '') + '<div class="br"><i></i><i class="o"></i><i></i></div>' +
+  return '<div class="g' + (ctx.mirror ? ' mir' : '') + (play ? ' has-play' : '') + (ctx.wide ? ' wide' : '') + (ctx.corner ? ' corner' : '') + (ctx.corner && upset ? ' upsetc' : '') + '">' + (upset ? '<span class="upset">' + esc(upset) + '</span>' : '') + '<div class="br"><i></i><i class="o"></i><i></i></div>' +
     '<div class="pn"><div class="tm">' + row(g.away, 'a') + row(g.home, 'h') + '</div>' + brandStatus(g, b, ctx.tag) + '</div>' +
     (play ? playHTML(g, play) : '') + (plShow ? plStripHTML(pls) : '') + '</div>';
 }
@@ -1799,12 +1810,12 @@ function boardHTML(pages, idx, b, opt){
     const colsCss = odd2 ? 'repeat(4,' + ((geo.cw - geo.cgap) / 2).toFixed(1) + 'px)' : 'repeat(' + geo.cols + ',' + geo.cw.toFixed(1) + 'px)';
     h += '<div class="grid' + (odd2 ? ' odd2' : '') + (opt.enter && b.fade > 0 ? ' enter' : '') + '" style="left:' + (geo.hw + geo.padX) + 'px;top:' + (geo.hh + geo.padY) + 'px;width:' + geo.gw + 'px;height:' + (geo.gh - geo.stripPx) + 'px;' +
       'grid-template-columns:' + colsCss + ';grid-template-rows:repeat(' + geo.rows + ',' + geo.ch.toFixed(1) + 'px);column-gap:' + geo.cgap + 'px;row-gap:' + geo.rgap + 'px;font-size:' + geo.u.toFixed(2) + 'px">' +
-      list.map((g, i) => cardHTML(g, {board:b, narrow:geo.narrow, tag:mixed, bumped:opt.bumped, pageStart: opt.pageStart, mirror: geo.cols === 2 && i % 2 === 1, rankSlot, now, wide:geo.wide, flip: Math.floor(now / 6000) % 2 === 1})).join('') + '</div>';
+      list.map((g, i) => cardHTML(g, {board:b, narrow:geo.narrow, tag:mixed, bumped:opt.bumped, pageStart: opt.pageStart, mirror: geo.cols === 2 && i % 2 === 1, rankSlot, now, wide:geo.wide, corner:geo.corner, flip: Math.floor(now / 6000) % 2 === 1})).join('') + '</div>';
   }
   return h + '</div>';
 }
 
-if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = {norm, manualGame, statusInfo, buildPages, geometry, boardHTML, DEFAULT_BOARD, playsOn}; return; }
+if (typeof document === 'undefined') { if (typeof module !== 'undefined') module.exports = {norm, manualGame, statusInfo, buildPages, geometry, boardHTML, DEFAULT_BOARD, playsOn, fitNames}; return; }
 
 /* ================= state ================= */
 window.__sbLogo = img => { const fb = img.getAttribute('data-fb'); if (fb) { img.setAttribute('data-fb',''); img.src = fb; } else { img.onerror = null; img.style.visibility = 'hidden'; } };
